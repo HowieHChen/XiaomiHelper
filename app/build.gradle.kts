@@ -38,6 +38,7 @@ androidComponents {
 }
 
 android {
+    ndkVersion = "30.0.16248370"
     namespace = libs.versions.project.app.packageName.get()
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
@@ -54,6 +55,9 @@ android {
         ndk {
             abiFilters.add(SdkConstants.ABI_ARM64_V8A)
         }
+        externalNativeBuild {
+            cmake { arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -66,6 +70,12 @@ android {
     buildFeatures {
         buildConfig = true
         viewBinding = true
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "4.1.2"
+        }
     }
     lint { checkReleaseBuilds = false }
     val properties = Properties()
@@ -98,6 +108,9 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
+    buildFeatures {
+        prefab = true
+    }
 }
 
 dependencies {
@@ -108,6 +121,7 @@ dependencies {
     implementation(libs.kavaref.extension)
     implementation(libs.hiddenapibypass)
     implementation(libs.dexkit)
+    implementation(libs.shadowhook)
 
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)

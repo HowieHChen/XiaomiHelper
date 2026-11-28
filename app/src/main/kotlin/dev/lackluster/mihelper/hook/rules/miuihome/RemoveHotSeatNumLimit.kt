@@ -20,23 +20,26 @@
 
 package dev.lackluster.mihelper.hook.rules.miuihome
 
-import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.nativebridge.NativeHomeControl
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object RemoveHotSeatNumLimit : StaticHooker() {
+class RemoveHotSeatNumLimit(private val control: NativeHomeControl) : BaseHooker() {
+    override val supportsRuntimeToggle = true
+    override val supportsHotReload = true
+
     override fun onInit() {
-        updateSelfState(Preferences.MiuiHome.REMOVE_DOCK_NUM_LIMIT.get())
+        registerDisposeCleanup(Preferences.MiuiHome.REMOVE_DOCK_NUM_LIMIT.observe { enabled ->
+            updateSelfState(enabled)
+        })
     }
 
-    override fun onHook() {
-        "com.miui.home.common.device.DeviceConfigs".toClassOrNull()?.apply {
-            resolve().firstMethodOrNull {
-                name = "getHotseatMaxCount"
-            }?.hook {
-                result(99)
-            }
-        }
+    override fun onStart() {
+        control.setRemoveHotseatLimit(true)
+    }
+
+    override fun onStop() {
+        control.setRemoveHotseatLimit(false)
     }
 }

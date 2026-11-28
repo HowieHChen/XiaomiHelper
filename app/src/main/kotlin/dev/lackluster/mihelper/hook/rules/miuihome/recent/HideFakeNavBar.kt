@@ -20,23 +20,26 @@
 
 package dev.lackluster.mihelper.hook.rules.miuihome.recent
 
-import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.nativebridge.NativeHomeControl
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object HideFakeNavBar : StaticHooker() {
+class HideFakeNavBar(private val control: NativeHomeControl) : BaseHooker() {
+    override val supportsRuntimeToggle = true
+    override val supportsHotReload = true
+
     override fun onInit() {
-        updateSelfState(Preferences.MiuiHome.DISABLE_RECENT_FAKE_NAVBAR.get())
+        registerDisposeCleanup(Preferences.MiuiHome.DISABLE_RECENT_FAKE_NAVBAR.observe { enabled ->
+            updateSelfState(enabled)
+        })
     }
 
-    override fun onHook() {
-        "com.miui.home.recents.views.RecentsContainer".toClassOrNull()?.apply {
-            resolve().firstMethodOrNull {
-                name = "showLandscapeOverviewGestureView"
-            }?.hook {
-                result(null)
-            }
-        }
+    override fun onStart() {
+        control.setHideFakeNavBar(true)
+    }
+
+    override fun onStop() {
+        control.setHideFakeNavBar(false)
     }
 }

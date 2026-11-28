@@ -23,48 +23,38 @@ package dev.lackluster.mihelper.hook.rules.music
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object SkipSplash : StaticHooker() {
+object SkipSplash : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     override fun onInit() {
-        updateSelfState(Preferences.Music.SKIP_SPLASH.get())
+        registerDisposeCleanup(
+            Preferences.Music.SKIP_SPLASH.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         val clzEnable = "com.tencent.qqmusiclite.business.splashad.data.enums.Enable".toClassOrNull()
         val disableVIP = clzEnable?.resolve()?.firstMethodOrNull {
             name = "valueOf"
             parameters(String::class)
             modifiers(Modifiers.STATIC)
-        }?.invoke("DISABLE_VIP")
-        if (disableVIP != null) {
-            "com.tencent.qqmusiclite.business.splashad.ams.AmsGlobal".toClassOrNull()?.apply {
-                resolve().firstMethodOrNull {
-                    name = "isNeedAd"
-                }?.hook {
-                    result(disableVIP)
-                }
-                resolve().firstMethodOrNull {
-                    name = "isNeedSplashAd"
-                }?.hook {
-                    result(disableVIP)
-                }
+        }?.invoke("DISABLE_VIP") ?: return
+        "com.tencent.qqmusiclite.business.splashad.ams.AmsGlobal".toClassOrNull()?.apply {
+            resolve().firstMethodOrNull {
+                name = "isNeedAd"
+            }?.hook {
+                result(disableVIP)
             }
-        } else {
-            "com.tencent.qqmusiclite.activity.MainActivity".toClassOrNull()?.apply {
-                resolve().firstMethodOrNull {
-                    name = "checkColdSplash"
-                }?.hook {
-                    result(null)
-                }
-            }
-            "com.tencent.qqmusiclite.business.splashad.ams.AmsGlobal".toClassOrNull()?.apply {
-                resolve().firstMethodOrNull {
-                    name = "checkHotSplash"
-                }?.hook {
-                    result(null)
-                }
+            resolve().firstMethodOrNull {
+                name = "isNeedSplashAd"
+            }?.hook {
+                result(disableVIP)
             }
         }
     }

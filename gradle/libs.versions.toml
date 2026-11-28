@@ -15,11 +15,12 @@ libxposed-api = "102.0.0"
 libxposed-service = "102.0.0"
 kavaref = "1.1.1"
 dexkit = "2.3.0"
-serialization-json = "1.12.0"
+serialization-json = "1.13.0"
 android-svg = "1.4"
 core = "5.3.0"
 koin-compose = "4.2.2"
-lifecycleProcess = "2.11.0"
+lifecycleProcess = "2.11.1"
+shadowhook = "2.0.1"
 
 [libraries]
 hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
@@ -47,6 +48,7 @@ androidx-test-junit = { group = "androidx.test.ext", name = "junit", version = "
 androidx-test-espresso = { group = "androidx.test.espresso", name = "espresso-core", version = "3.7.0" }
 junit = { group = "junit", name = "junit", version = "4.13.2" }
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleProcess" }
+shadowhook = { module = "com.bytedance.android:shadowhook", version.ref = "shadowhook" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }

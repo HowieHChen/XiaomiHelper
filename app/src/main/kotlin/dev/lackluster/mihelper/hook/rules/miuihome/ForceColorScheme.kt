@@ -20,77 +20,37 @@
 
 package dev.lackluster.mihelper.hook.rules.miuihome
 
-import com.highcapable.kavaref.KavaRef.Companion.resolve
-import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.data.preference.Preferences.MiuiHome
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.nativebridge.NativeHomeControl
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object ForceColorScheme : StaticHooker() {
-    private val forceColorSchemeStatusBar by lazy {
-        Preferences.MiuiHome.FORCE_COLOR_STATUS_BAR.get().convertToColorMode()
-    }
-    private val forceColorSchemeTextIcon by lazy {
-        Preferences.MiuiHome.FORCE_COLOR_TEXT_ICON.get().convertToColorMode()
-    }
-    private val clzWallpaperUtils by "com.miui.home.launcher.WallpaperUtils".lazyClassOrNull()
-    private val clzWallpaperUtil by "com.miui.home.isolate.wallpaper.WallpaperUtil".lazyClassOrNull()
-
-    private const val FG_DEFAULT = -1
-    private const val FG_LIGHT = 0
-    private const val FG_DARK = 2
+class ForceColorScheme(private val control: NativeHomeControl) : BaseHooker() {
+    override val supportsRuntimeToggle = true
+    override val supportsHotReload = true
+    private var options = 0
 
     override fun onInit() {
-        updateSelfState(forceColorSchemeTextIcon > -1 || forceColorSchemeStatusBar > -1)
-    }
-
-    override fun onHook() {
-        if (forceColorSchemeTextIcon > -1) {
-            clzWallpaperUtils?.apply {
-                resolve().firstMethodOrNull {
-                    name = "setCurrentSearchBarAreaColorMode"
-                }?.hook {
-                    val newArgs = args.toTypedArray()
-                    newArgs[0] = forceColorSchemeTextIcon
-                    result(proceed(newArgs))
+        val preferences = listOf(MiuiHome.FORCE_COLOR_TEXT_ICON, MiuiHome.FORCE_COLOR_STATUS_BAR)
+        preferences.forEachIndexed { index, preference ->
+            val shift = index * 2
+            registerDisposeCleanup(preference.observe { mode ->
+                synchronized(session.lock) {
+                    if (!isActive) return@synchronized
+                    val value = if (mode in 1..2) mode else 0
+                    options = (options and (3 shl shift).inv()) or (value shl shift)
+                    updateSelfState(options != 0)
+                    if (isRunning) control.setColorScheme(options)
                 }
-            }
-            clzWallpaperUtil?.apply {
-                resolve().firstMethodOrNull {
-                    name = "setCurrentWallpaperColorMode"
-                }?.hook {
-                    val newArgs = args.toTypedArray()
-                    newArgs[0] = forceColorSchemeTextIcon
-                    result(proceed(newArgs))
-                }
-            }
-        }
-        if (forceColorSchemeStatusBar > -1) {
-            clzWallpaperUtils?.apply {
-                resolve().firstMethodOrNull {
-                    name = "hasLightBgForStatusBar"
-                }?.hook {
-                    when (forceColorSchemeStatusBar) {
-                        FG_LIGHT -> result(false)
-                        FG_DARK -> result(true)
-                        else -> result(proceed())
-                    }
-                }
-                resolve().firstMethodOrNull {
-                    name = "setCurrentStatusBarAreaColorMode"
-                }?.hook {
-                    val newArgs = args.toTypedArray()
-                    newArgs[0] = forceColorSchemeStatusBar
-                    result(proceed(newArgs))
-                }
-            }
+            })
         }
     }
 
-    private fun Int.convertToColorMode(): Int {
-        return when(this) {
-            1 -> FG_LIGHT
-            2 -> FG_DARK
-            else -> FG_DEFAULT
-        }
+    override fun onStart() {
+        control.setColorScheme(options)
+    }
+
+    override fun onStop() {
+        control.setColorScheme(0)
     }
 }

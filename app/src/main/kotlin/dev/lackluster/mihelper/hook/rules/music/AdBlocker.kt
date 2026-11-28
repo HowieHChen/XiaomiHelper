@@ -27,14 +27,18 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
 import com.highcapable.kavaref.extension.makeAccessible
 import dev.lackluster.mihelper.data.preference.Preferences
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.base.StaticHooker
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.d
 import dev.lackluster.mihelper.hook.utils.e
 import dev.lackluster.mihelper.hook.utils.extraOf
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object AdBlocker : StaticHooker() {
+object AdBlocker : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
     private val clzShelf by "com.tencent.qqmusiclite.model.shelfcard.Shelf".lazyClassOrNull()
     private val fldShelfId by lazy {
         clzShelf?.resolve()?.firstFieldOrNull {
@@ -53,10 +57,14 @@ object AdBlocker : StaticHooker() {
     private var View.preloaded by extraOf<Boolean>("PRELOADED")
 
     override fun onInit() {
-        updateSelfState(Preferences.Music.AD_BLOCKER.get())
+        registerDisposeCleanup(
+            Preferences.Music.AD_BLOCKER.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         runCatching { handleHomePage() }.exceptionOrNull()?.let { e(it) }
         runCatching { handlePlayerPage() }.exceptionOrNull()?.let { e(it) }
         runCatching { handleSearch() }.exceptionOrNull()?.let { e(it) }
