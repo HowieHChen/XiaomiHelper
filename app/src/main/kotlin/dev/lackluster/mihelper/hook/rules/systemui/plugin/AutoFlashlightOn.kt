@@ -25,11 +25,14 @@ import android.view.View
 import androidx.core.view.postDelayed
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object AutoFlashlightOn : StaticHooker() {
+object AutoFlashlightOn : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     private val operateFlashlight by lazy {
         "miui.systemui.flashlight.MiFlashlightManager".toClassOrNull()?.resolve()?.firstMethodOrNull {
                 name = "asyncOperate"
@@ -37,10 +40,14 @@ object AutoFlashlightOn : StaticHooker() {
     }
 
     override fun onInit() {
-        updateSelfState(Preferences.SystemUI.Plugin.LOCKSCREEN_AUTO_FLASH_ON.get())
+        registerDisposeCleanup(
+            Preferences.SystemUI.Plugin.LOCKSCREEN_AUTO_FLASH_ON.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         "miui.systemui.flashlight.MiFlashlightActivity".toClassOrNull()?.apply {
             val fldFlashlightManager = resolve().firstFieldOrNull {
                 name = "flashlightManager"
@@ -54,7 +61,7 @@ object AutoFlashlightOn : StaticHooker() {
             }?.hook {
                 val ori = proceed()
                 val activity = thisObject as? Activity
-                val fromKeyguard = activity?.intent?.getBooleanExtra("from_keyguard_shortcut", false) != false
+                val fromKeyguard = activity?.intent?.getBooleanExtra("from_keyguard_shortcut", false) == true
                 if (fromKeyguard) {
                     val flashlightManager = fldFlashlightManager?.get(thisObject)
                     val miFlashlightLayout = metGetFlashlightLayout?.invoke(thisObject)
