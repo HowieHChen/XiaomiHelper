@@ -22,18 +22,26 @@ package dev.lackluster.mihelper.hook.rules.personalassist
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object ForceColorScheme : StaticHooker() {
-    private val forceColorSchemeMinus by Preferences.MiuiHome.FORCE_COLOR_MINUS.lazyGet()
+object ForceColorScheme : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
+    @Volatile
+    private var colorMode = 0
 
     override fun onInit() {
-        updateSelfState(forceColorSchemeMinus > -1)
+        registerDisposeCleanup(
+            Preferences.MiuiHome.FORCE_COLOR_MINUS.observe {
+                colorMode = it.convertToColorMode()
+                updateSelfState(it > -1)
+            }
+        )
     }
 
-    override fun onHook() {
-        val colorMode = forceColorSchemeMinus.convertToColorMode()
+    override fun onStart() {
         "com.miui.personalassistant.utils.wallpaper.WallpaperUtils".toClassOrNull()?.apply {
             resolve().firstMethodOrNull {
                 name = "setCurrentWallpaperColorMode"
