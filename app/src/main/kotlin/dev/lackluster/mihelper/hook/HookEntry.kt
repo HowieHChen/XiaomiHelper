@@ -2,29 +2,19 @@ package dev.lackluster.mihelper.hook
 
 import dev.lackluster.mihelper.data.Scope
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.scopes.SystemUI
-import dev.lackluster.mihelper.hook.scopes.SecurityCenter
-import dev.lackluster.mihelper.hook.scopes.PackageInstaller
-import dev.lackluster.mihelper.hook.scopes.Browser
-import dev.lackluster.mihelper.hook.scopes.Search
-import dev.lackluster.mihelper.hook.scopes.PersonalAssist
-import dev.lackluster.mihelper.hook.scopes.PowerKeeper
-import dev.lackluster.mihelper.hook.scopes.Taplus
-import dev.lackluster.mihelper.hook.scopes.Themes
-import dev.lackluster.mihelper.hook.scopes.Updater
-import dev.lackluster.mihelper.hook.scopes.InCallUI
-import dev.lackluster.mihelper.hook.scopes.LBE
-import dev.lackluster.mihelper.hook.scopes.Mms
 import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.base.CleanupFailures
 import dev.lackluster.mihelper.hook.base.HookParam
 import dev.lackluster.mihelper.hook.base.HookSession
-import dev.lackluster.mihelper.hook.base.CleanupFailures
 import dev.lackluster.mihelper.hook.scopes.AIEngine
 import dev.lackluster.mihelper.hook.scopes.Android
+import dev.lackluster.mihelper.hook.scopes.Browser
 import dev.lackluster.mihelper.hook.scopes.Download
 import dev.lackluster.mihelper.hook.scopes.DownloadUI
 import dev.lackluster.mihelper.hook.scopes.FindDevice
 import dev.lackluster.mihelper.hook.scopes.GuardProvider
+import dev.lackluster.mihelper.hook.scopes.InCallUI
+import dev.lackluster.mihelper.hook.scopes.LBE
 import dev.lackluster.mihelper.hook.scopes.Market
 import dev.lackluster.mihelper.hook.scopes.MiAi
 import dev.lackluster.mihelper.hook.scopes.MiIntentResolver
@@ -32,13 +22,22 @@ import dev.lackluster.mihelper.hook.scopes.MiLink
 import dev.lackluster.mihelper.hook.scopes.MiMirror
 import dev.lackluster.mihelper.hook.scopes.MiSettings
 import dev.lackluster.mihelper.hook.scopes.MiTrust
-import dev.lackluster.mihelper.hook.scopes.MiuiHome
+import dev.lackluster.mihelper.hook.scopes.Mms
 import dev.lackluster.mihelper.hook.scopes.Music
+import dev.lackluster.mihelper.hook.scopes.PackageInstaller
+import dev.lackluster.mihelper.hook.scopes.PersonalAssist
+import dev.lackluster.mihelper.hook.scopes.PowerKeeper
 import dev.lackluster.mihelper.hook.scopes.RemoteController
+import dev.lackluster.mihelper.hook.scopes.Search
+import dev.lackluster.mihelper.hook.scopes.SecurityCenter
 import dev.lackluster.mihelper.hook.scopes.Settings
+import dev.lackluster.mihelper.hook.scopes.SystemUI
 import dev.lackluster.mihelper.hook.scopes.SystemUIPlugin
-import dev.lackluster.mihelper.hook.utils.RemotePreferences
+import dev.lackluster.mihelper.hook.scopes.Taplus
+import dev.lackluster.mihelper.hook.scopes.Themes
+import dev.lackluster.mihelper.hook.scopes.Updater
 import dev.lackluster.mihelper.hook.utils.HostExecutor
+import dev.lackluster.mihelper.hook.utils.RemotePreferences
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.utils.MLog
@@ -160,7 +159,6 @@ class HookEntry : XposedModule() {
         Scope.MI_LINK -> MiLink
         Scope.MI_MIRROR -> MiMirror
         Scope.MI_TRUST -> MiTrust
-        Scope.MIUI_HOME -> MiuiHome
         Scope.MI_SETTINGS -> MiSettings
         Scope.MMS -> Mms
         Scope.MUSIC -> Music
