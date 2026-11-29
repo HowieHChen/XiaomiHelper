@@ -6,20 +6,35 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
 import dev.lackluster.mihelper.data.Constants
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
-import kotlin.getValue
 
-object StatusBarIconTint : StaticHooker() {
-    private val stackedMobile by Preferences.SystemUI.StatusBar.StackedMobile.ENABLED.lazyGet()
-    private val customWifi by Preferences.SystemUI.StatusBar.CustomWifi.ENABLED.lazyGet()
+object StatusBarIconTint : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
+    @Volatile
+    private var enableCustomMobileIcon = false
+    @Volatile
+    private var enableCustomWifiIcon = false
 
     override fun onInit() {
-        updateSelfState(stackedMobile || customWifi)
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.StackedMobile.ENABLED.observe {
+                enableCustomMobileIcon = it
+                updateSelfState(enableCustomMobileIcon || enableCustomWifiIcon)
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.CustomWifi.ENABLED.observe {
+                enableCustomWifiIcon = it
+                updateSelfState(enableCustomMobileIcon || enableCustomWifiIcon)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         // 强制着色来自动反色
         "com.android.systemui.statusbar.StatusBarIconView".toClassOrNull()?.apply {
             val fldSlot = resolve().firstFieldOrNull {

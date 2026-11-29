@@ -27,8 +27,8 @@ import android.content.IntentFilter
 import android.widget.Toast
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
-import dev.lackluster.mihelper.data.Constants.ACTION_FLOATING_WINDOW
 import dev.lackluster.mihelper.data.Constants.ACTION_BACK
+import dev.lackluster.mihelper.data.Constants.ACTION_FLOATING_WINDOW
 import dev.lackluster.mihelper.data.Constants.ACTION_HOME
 import dev.lackluster.mihelper.data.Constants.ACTION_NOTIFICATIONS
 import dev.lackluster.mihelper.data.Constants.ACTION_QUICK_SETTINGS
@@ -37,13 +37,33 @@ import dev.lackluster.mihelper.data.Constants.ACTION_SCROLL_TO_TOP
 import dev.lackluster.mihelper.data.Constants.PER_MIUI_INTERNAL_API
 import dev.lackluster.mihelper.data.Scope
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.ContextAwareHooker
+import dev.lackluster.mihelper.hook.base.ContextScope
+import dev.lackluster.mihelper.hook.utils.HostExecutor
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.d
 import dev.lackluster.mihelper.hook.utils.toTyped
-import dev.lackluster.mihelper.hook.utils.HostExecutor
+import java.lang.ref.WeakReference
 
-object StatusBarActions : StaticHooker() {
+object StatusBarActions : ContextAwareHooker() {
+    override val targetPackage: String = Scope.SYSTEM_UI
+
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
+    private var capturedContext: WeakReference<Context>? = null
+    @Volatile
+    private var homeLongPress = 0
+    @Volatile
+    private var homeDoubleTap = 0
+    @Volatile
+    private var homeSingleTap = 0
+    @Volatile
+    private var statusBarDoubleTap = 0
+    @Volatile
+    private var statusBarSingleTap = 0
+    @Volatile
+    private var registered = false
     private val metStartSmallFreeformForControlCenter by lazy {
         "android.util.MiuiMultiWindowUtils".toClassOrNull()?.resolve()?.firstMethodOrNull {
             name = "startSmallFreeformForControlCenter"
@@ -122,54 +142,88 @@ object StatusBarActions : StaticHooker() {
         }
     }
 
-
-    override fun onInit() {
-        updateSelfState(
-            Preferences.MiuiHome.LINE_GESTURE_LONG_PRESS.get() != 0 ||
-                    Preferences.MiuiHome.LINE_GESTURE_DOUBLE_TAP.get() != 0 ||
-                    Preferences.MiuiHome.LINE_GESTURE_SINGLE_TAP.get() != 0 ||
-                    Preferences.SystemUI.StatusBar.DOUBLE_TAP_GESTURE.get() != 0 ||
-                    Preferences.SystemUI.StatusBar.SINGLE_TAP_GESTURE.get() != 0
-        )
-        metStartSmallFreeformForControlCenter
-        metScrollToTop
+    private fun checkSelfState() {
+        updateSelfState(homeDoubleTap != 0 || homeSingleTap != 0 || homeLongPress != 0 || statusBarDoubleTap != 0 || statusBarSingleTap != 0)
     }
 
-    override fun onHook() {
-        "com.android.systemui.accessibility.SystemActions".toClass().apply {
-            val fldContext = resolve().firstFieldOrNull {
-                name = "mContext"
-            }?.toTyped<Context>()
-            resolve().firstMethodOrNull {
-                name = "start"
-            }?.hook {
-                val ori = proceed()
-                val context = fldContext?.get(thisObject) ?: return@hook result(ori)
-                val intentFilter = IntentFilter()
-                intentFilter.addAction(ACTION_NOTIFICATIONS)
-                intentFilter.addAction(ACTION_QUICK_SETTINGS)
-                intentFilter.addAction(ACTION_HOME)
-                intentFilter.addAction(ACTION_RECENTS)
-                intentFilter.addAction(ACTION_BACK)
-                context.registerReceiver(
-                    actionReceiver,
-                    intentFilter,
-                    PER_MIUI_INTERNAL_API,
-                    null,
-                    Context.RECEIVER_EXPORTED
-                )
-                val threadIntentFilter = IntentFilter()
-                threadIntentFilter.addAction(ACTION_FLOATING_WINDOW)
-                threadIntentFilter.addAction(ACTION_SCROLL_TO_TOP)
-                context.registerReceiver(
-                    threadReceiver,
-                    threadIntentFilter,
-                    PER_MIUI_INTERNAL_API,
-                    null,
-                    Context.RECEIVER_EXPORTED
-                )
-                result(ori)
-            }
+    private fun tryRegisterReceiver() {
+        val context = capturedContext?.get() ?: return
+        if (!isActive || !isRunning || registered) return
+        val intentFilter = IntentFilter()
+        intentFilter.addAction(ACTION_NOTIFICATIONS)
+        intentFilter.addAction(ACTION_QUICK_SETTINGS)
+        intentFilter.addAction(ACTION_HOME)
+        intentFilter.addAction(ACTION_RECENTS)
+        intentFilter.addAction(ACTION_BACK)
+        context.registerReceiver(
+            actionReceiver,
+            intentFilter,
+            PER_MIUI_INTERNAL_API,
+            null,
+            Context.RECEIVER_EXPORTED
+        )
+        registerStopCleanup {
+            context.unregisterReceiver(actionReceiver)
         }
+        val threadIntentFilter = IntentFilter()
+        threadIntentFilter.addAction(ACTION_FLOATING_WINDOW)
+        threadIntentFilter.addAction(ACTION_SCROLL_TO_TOP)
+        context.registerReceiver(
+            threadReceiver,
+            threadIntentFilter,
+            PER_MIUI_INTERNAL_API,
+            null,
+            Context.RECEIVER_EXPORTED
+        )
+        registerStopCleanup {
+            context.unregisterReceiver(threadReceiver)
+        }
+        registered = true
+    }
+
+    override fun ContextScope.onReady() {
+        registerDisposeCleanup(
+            Preferences.MiuiHome.LINE_GESTURE_DOUBLE_TAP.observe {
+                homeDoubleTap = it
+                checkSelfState()
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.MiuiHome.LINE_GESTURE_SINGLE_TAP.observe {
+                homeSingleTap = it
+                checkSelfState()
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.MiuiHome.LINE_GESTURE_LONG_PRESS.observe {
+                homeLongPress = it
+                checkSelfState()
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.DOUBLE_TAP_GESTURE.observe {
+                statusBarDoubleTap = it
+                checkSelfState()
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.SINGLE_TAP_GESTURE.observe {
+                statusBarSingleTap = it
+                checkSelfState()
+            }
+        )
+        capturedContext = WeakReference(context)
+        tryRegisterReceiver()
+    }
+
+    override fun onStart() {
+        metStartSmallFreeformForControlCenter
+        metScrollToTop
+        tryRegisterReceiver()
+    }
+
+    override fun onStop() {
+        registered = false
+        capturedContext?.clear()
     }
 }

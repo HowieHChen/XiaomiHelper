@@ -21,10 +21,13 @@
 package dev.lackluster.mihelper.hook.rules.systemui.compat
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-internal object ConstraintSetCompat : StaticHooker() {
+internal object ConstraintSetCompat : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     private val clzConstraintSet by "androidx.constraintlayout.widget.ConstraintSet".lazyClass()
 
     val ctorConstraintSet by lazy {

@@ -22,17 +22,20 @@ package dev.lackluster.mihelper.hook.rules.systemui.compat
 
 import android.graphics.Typeface
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import dev.lackluster.mihelper.data.Constants.VARIABLE_FONT_DEFAULT_PATH
+import com.highcapable.kavaref.extension.makeAccessible
 import dev.lackluster.mihelper.data.Constants.REMOTE_FILE_STATUS_BAR_FONT
+import dev.lackluster.mihelper.data.Constants.VARIABLE_FONT_DEFAULT_PATH
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
 import dev.lackluster.mihelper.hook.utils.e
 import dev.lackluster.mihelper.utils.SystemProperties
 import java.lang.reflect.Field
 import java.util.concurrent.ConcurrentHashMap
 
-object CommonClassUtils : StaticHooker() {
+object CommonClassUtils : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
     val clzMiuiClock by "com.android.systemui.statusbar.views.MiuiClock".lazyClassOrNull()
     val clzMiuiKeyguardStatusBarView by "com.android.systemui.statusbar.phone.MiuiKeyguardStatusBarView".lazyClassOrNull()
     val clzMiuiBatteryMeterView by "com.android.systemui.statusbar.views.MiuiBatteryMeterView".lazyClassOrNull()
@@ -138,7 +141,7 @@ object CommonClassUtils : StaticHooker() {
                 clzMiuiIslandMediaViewHolder?.resolve()?.firstFieldOrNull {
                     name = fieldName
                 }?.self?.apply {
-                    isAccessible = true
+                    makeAccessible()
                 }
             }
         } else {
@@ -146,7 +149,7 @@ object CommonClassUtils : StaticHooker() {
                 clzMiuiMediaViewHolder?.resolve()?.firstFieldOrNull {
                     name = fieldName
                 }?.self?.apply {
-                    isAccessible = true
+                    makeAccessible()
                 }
             }
         }

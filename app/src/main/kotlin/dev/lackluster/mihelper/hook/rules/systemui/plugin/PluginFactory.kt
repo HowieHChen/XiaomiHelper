@@ -28,11 +28,14 @@ import android.content.ComponentName
 import android.content.Context
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.Scope
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.d
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object PluginFactory : StaticHooker() {
+object PluginFactory : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     private const val PACKAGE_NAME_PLUGIN = Scope.SYSTEM_UI_PLUGIN
     private const val CLASS_NAME_FOCUS_NOTIFICATION = "miui.systemui.notification.FocusNotificationPluginImpl"
     private const val CLASS_NAME_CONTROL_CENTER = "miui.systemui.controlcenter.MiuiControlCenter"
@@ -40,7 +43,7 @@ object PluginFactory : StaticHooker() {
     override fun onInit() {
         $$"com.android.systemui.shared.plugins.PluginInstance$PluginFactory".toClassOrNull()?.apply {
             val fldComponentName = resolve().firstFieldOrNull {
-                name = "mComponentName"
+                name = "componentName"
             }?.toTyped<ComponentName>()
             resolve().firstMethodOrNull {
                 name = "createPluginContext"
