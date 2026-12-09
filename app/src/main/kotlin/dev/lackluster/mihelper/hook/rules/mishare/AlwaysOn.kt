@@ -1,6 +1,5 @@
 package dev.lackluster.mihelper.hook.rules.mishare
 
-import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.DexKit
 import dev.lackluster.mihelper.utils.MLog
@@ -30,31 +29,29 @@ object AlwaysOn : BaseHooker() {
             MLog.w { "MiShare AutoClose class not found" }
             return
         }
-        val hookF = clz.resolve().firstMethodOrNull {
-            name = "f"
-            parameterCount = 0
-            returnType = "void"
+        val hookF = clz.declaredMethods.firstOrNull {
+            it.name == "f" && it.parameterCount == 0
         }
-        val hookD = clz.resolve().firstMethodOrNull {
-            name = "d"
-            parameterCount = 0
-            returnType = "void"
+        val hookD = clz.declaredMethods.firstOrNull {
+            it.name == "d" && it.parameterCount == 0
         }
         if (hookF == null || hookD == null) {
             MLog.w { "MiShare AutoClose methods not found: f=${hookF != null}, d=${hookD != null}" }
         }
         hookF?.hook {
             val context = (thisObject as? Any)?.contextField() ?: MiShareState.appContext(classLoader)
-            if (MiShareState.isAlwaysOn(context)) result(null) else result(proceed())
+            val always = MiShareState.isAlwaysOn(context)
+            MLog.i { "MiShare AutoClose f always=$always" }
+            if (always) result(null) else result(proceed())
         }
         hookD?.hook {
             val context = (thisObject as? Any)?.contextField() ?: MiShareState.appContext(classLoader)
-            if (MiShareState.isAlwaysOn(context)) result(null) else result(proceed())
+            val always = MiShareState.isAlwaysOn(context)
+            MLog.i { "MiShare AutoClose d always=$always" }
+            if (always) result(null) else result(proceed())
         }
-        clz.resolve().firstMethodOrNull {
-            name = "h"
-            parameterCount = 0
-            returnType = "void"
+        clz.declaredMethods.firstOrNull {
+            it.name == "h" && it.parameterCount == 0
         }?.hook {
             val context = (thisObject as? Any)?.contextField() ?: MiShareState.appContext(classLoader)
             if (MiShareState.isAlwaysOn(context)) result(null) else result(proceed())

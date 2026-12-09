@@ -5,7 +5,6 @@ package dev.lackluster.mihelper.hook.rules.mishare
 import android.content.Context
 import android.os.Bundle
 import android.provider.Settings
-import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.DexKit
 import dev.lackluster.mihelper.utils.MLog
@@ -48,40 +47,49 @@ object AlwaysOnOption : BaseHooker() {
 
     override fun onStart() {
         settingsFragment?.getInstance(classLoader)?.let { clz ->
-            clz.resolve().firstMethodOrNull {
-                name = "g2"
-                parameters(Bundle::class, String::class)
+            clz.declaredMethods.firstOrNull {
+                it.name == "g2" && it.parameterCount == 2 &&
+                    it.parameterTypes[0] == Bundle::class.java &&
+                    it.parameterTypes[1] == String::class.java
             }?.hook {
                 val original = proceed()
                 injectEntries(thisObject)
                 result(original)
             }
-            clz.resolve().firstMethodOrNull {
-                name = "B3"
-                parameterCount = 0
-                returnType = "void"
+            clz.declaredMethods.firstOrNull {
+                it.name == "B3" && it.parameterCount == 0
             }?.hook {
                 val original = proceed()
                 applySelection(thisObject)
                 result(original)
             }
-            clz.resolve().firstMethodOrNull {
-                name = "q3"
-                parameters(String::class)
+            clz.declaredMethods.firstOrNull {
+                it.name == "g" && it.parameterCount == 2
             }?.hook {
-                val value = getArg(0) as? String
-                val context = (thisObject as? Any)?.fragmentContext()
-                    ?: MiShareState.appContext(classLoader)
-                MiShareState.setAlwaysOn(context, value == MiShareState.ALWAYS_VALUE)
-                result(proceed())
+                val key = preferenceKey(getArg(0))
+                val value = getArg(1) as? String
+                if (key != MiShareState.PREFERENCE_KEY) {
+                    result(proceed())
+                } else {
+                    MLog.i { "MiShare preference change key=$key value=$value" }
+                    val context = (thisObject as? Any)?.fragmentContext()
+                        ?: MiShareState.appContext(classLoader)
+                    if (value == MiShareState.ALWAYS_VALUE) {
+                        MiShareState.setAlwaysOn(context, true)
+                        setSwitchState(2)
+                        result(true)
+                    } else {
+                        MiShareState.setAlwaysOn(context, false)
+                        result(proceed())
+                    }
+                }
             }
         } ?: MLog.w { "MiShare settings fragment not found" }
 
         switchHelper?.getInstance(classLoader)?.let { clz ->
-            clz.resolve().firstMethodOrNull {
-                name = "a"
-                parameters(Int::class)
-                returnType = "void"
+            clz.declaredMethods.firstOrNull {
+                it.name == "a" && it.parameterCount == 1 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType
             }?.hook {
                 val state = getArg(0) as? Int
                 if (state != 2) {
@@ -89,10 +97,9 @@ object AlwaysOnOption : BaseHooker() {
                 }
                 result(proceed())
             }
-            clz.resolve().firstMethodOrNull {
-                name = "d"
-                parameters(Int::class)
-                returnType = "void"
+            clz.declaredMethods.firstOrNull {
+                it.name == "d" && it.parameterCount == 1 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType
             }?.hook {
                 val state = getArg(0) as? Int
                 if (state != 2) {
@@ -103,10 +110,9 @@ object AlwaysOnOption : BaseHooker() {
         } ?: MLog.w { "MiShare switch helper not found" }
 
         tileHelper?.getInstance(classLoader)?.let { clz ->
-            clz.resolve().firstMethodOrNull {
-                name = "b"
-                parameters(Boolean::class)
-                returnType = "void"
+            clz.declaredMethods.firstOrNull {
+                it.name == "b" && it.parameterCount == 1 &&
+                    it.parameterTypes[0] == Boolean::class.javaPrimitiveType
             }?.hook {
                 val context = (thisObject as? Any)?.contextField()
                     ?: MiShareState.appContext(classLoader)
@@ -117,7 +123,8 @@ object AlwaysOnOption : BaseHooker() {
     }
 
     private fun injectEntries(fragment: Any?) {
-        val pref = findPreference(fragment) ?: return
+        val pref = findPreference(fragment)
+        if (pref == null) return
         val context = fragment?.fragmentContext() ?: MiShareState.appContext(classLoader) ?: return
         val entries = arrayOf<CharSequence>(
             hostString(context, "switch_mode_sameaccount", "From this account"),
@@ -164,12 +171,35 @@ object AlwaysOnOption : BaseHooker() {
         }?.invoke(pref, value)
     }
 
+    private fun preferenceKey(pref: Any?): String? = runCatching {
+        pref?.javaClass?.methods?.firstOrNull {
+            (it.name == "T" || it.name == "getKey") && it.parameterCount == 0
+        }?.invoke(pref) as? String
+    }.getOrNull()
+
+    private fun setSwitchState(state: Int) {
+        runCatching {
+            switchHelper?.getInstance(classLoader)?.declaredMethods?.firstOrNull {
+                it.name == "a" && it.parameterCount == 1 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType
+            }?.apply { isAccessible = true }?.invoke(null, state)
+        }
+    }
+
     private fun findPreference(fragment: Any?): Any? {
         if (fragment == null) return null
-        return runCatching {
+        val byMethod = runCatching {
             fragment.javaClass.methods.firstOrNull {
                 it.name == "findPreference" && it.parameterCount == 1
             }?.invoke(fragment, MiShareState.PREFERENCE_KEY)
+        }.getOrNull()
+        if (byMethod != null) return byMethod
+        return runCatching {
+            generateSequence(fragment.javaClass) { it.superclass }
+                .flatMap { it.declaredFields.asSequence() }
+                .firstOrNull { it.type.name == "miuix.preference.DropDownPreference" }
+                ?.apply { isAccessible = true }
+                ?.get(fragment)
         }.getOrNull()
     }
 

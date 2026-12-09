@@ -2,7 +2,6 @@ package dev.lackluster.mihelper.hook.rules.mishare
 
 import android.content.Context
 import android.provider.Settings
-import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.utils.MLog
 
 internal object MiShareState {
@@ -32,9 +31,8 @@ internal object MiShareState {
 
     fun appContext(classLoader: ClassLoader): Context? = runCatching {
         Class.forName("com.miui.mishare.MiShareApplication", false, classLoader)
-            .resolve()
-            .firstMethodOrNull { name = "j"; parameterCount = 0 }
-            ?.invoke() as? Context
+            .getMethod("j")
+            .invoke(null) as? Context
     }.getOrNull()
 }
 
