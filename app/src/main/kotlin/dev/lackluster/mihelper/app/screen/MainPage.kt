@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.lackluster.hyperx.navigation.HyperXRoute
 import dev.lackluster.hyperx.navigation.LocalNavigator
+import dev.lackluster.hyperx.ui.component.IconSize
 import dev.lackluster.hyperx.ui.component.ImageIcon
 import dev.lackluster.hyperx.ui.dialog.AlertDialog
 import dev.lackluster.hyperx.ui.dialog.AlertDialogMode
@@ -27,8 +28,10 @@ import dev.lackluster.hyperx.ui.preference.itemPreferenceGroup
 import dev.lackluster.mihelper.R
 import dev.lackluster.mihelper.data.Constants
 import dev.lackluster.mihelper.data.Route
+import dev.lackluster.mihelper.app.screen.others.OthersCategory
 import dev.lackluster.mihelper.app.state.AppEnvViewModel
 import dev.lackluster.mihelper.app.utils.SystemCommander
+import dev.lackluster.mihelper.app.utils.compose.rememberAppInfo
 import dev.lackluster.mihelper.app.utils.showToast
 import dev.lackluster.mihelper.utils.Device
 import kotlinx.coroutines.delay
@@ -277,10 +280,64 @@ private fun MainPageContent(
                 title = stringResource(if (Device.isPad) R.string.page_security_center_pad else R.string.page_security_center),
                 onClick = { onAction(MainPageAction.NavigateTo(Route.SecurityCenter)) },
             )
-            TextPreference(
-                icon = ImageIcon(R.drawable.ic_header_others),
-                title = stringResource(R.string.page_others),
-                onClick = { onAction(MainPageAction.NavigateTo(Route.Others)) },
+        }
+        itemPreferenceGroup(
+            key = "MAIN_OTHERS",
+            titleRes = R.string.main_others_group,
+        ) {
+            MainOthersEntry(
+                category = OthersCategory.AiEngine,
+                route = Route.OthersAiEngine,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.MiAi,
+                route = Route.OthersMiAi,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.IntentResolver,
+                route = Route.OthersIntentResolver,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.MiMirror,
+                route = Route.OthersMiMirror,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.MiShare,
+                route = Route.OthersMiShare,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.Search,
+                route = Route.OthersSearch,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.Taplus,
+                route = Route.OthersTaplus,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.Settings,
+                route = Route.OthersSettings,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
+            )
+            MainOthersEntry(
+                category = OthersCategory.Updater,
+                route = Route.OthersUpdater,
+                fallbackIcon = R.drawable.ic_header_others,
+                onAction = onAction,
             )
         }
         itemPreferenceGroup(
@@ -294,4 +351,21 @@ private fun MainPageContent(
             )
         }
     }
+}
+
+@Composable
+private fun MainOthersEntry(
+    category: OthersCategory,
+    route: Route,
+    fallbackIcon: Int,
+    onAction: (MainPageAction) -> Unit,
+) {
+    val appInfo by rememberAppInfo(category.packageName)
+    TextPreference(
+        icon = appInfo.iconSource?.let {
+            ImageIcon(source = it, size = IconSize.App)
+        } ?: ImageIcon(fallbackIcon),
+        title = stringResource(category.titleRes),
+        onClick = { onAction(MainPageAction.NavigateTo(route)) },
+    )
 }

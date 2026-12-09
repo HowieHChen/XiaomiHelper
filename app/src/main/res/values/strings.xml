@@ -526,6 +526,7 @@
     <string name="ui_title_others_mishare" translatable="false">@string/scope_mi_share</string>
     <string name="others_mishare_no_auto_off">Disable Xiaomi Share auto-off</string>
     <string name="others_mishare_no_auto_off_tips">Skips the 10-minute auto-off for "From anyone"; manual turn-off still works.</string>
+    <string name="main_others_group">Other apps</string>
     <string name="ui_title_others_search" translatable="false">@string/scope_search</string>
     <string name="others_search_more_search_engines">Add more search engine options</string>
     <string name="others_search_more_search_engines_tips">Add Bing and Google to Search Engine Options</string>

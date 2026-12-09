@@ -11,7 +11,15 @@ sealed interface Route : NavKey {
     @Serializable data object MiuiHome : Route
     @Serializable data object CleanMaster : Route
     @Serializable data object SecurityCenter : Route
-    @Serializable data object Others : Route
+    @Serializable data object OthersAiEngine : Route
+    @Serializable data object OthersMiAi : Route
+    @Serializable data object OthersIntentResolver : Route
+    @Serializable data object OthersMiMirror : Route
+    @Serializable data object OthersMiShare : Route
+    @Serializable data object OthersSearch : Route
+    @Serializable data object OthersTaplus : Route
+    @Serializable data object OthersSettings : Route
+    @Serializable data object OthersUpdater : Route
     @Serializable data object About : Route
 
     @Serializable data object Menu : Route
