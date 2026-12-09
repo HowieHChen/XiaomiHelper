@@ -59,6 +59,8 @@
     <string name="others_settings_show_google">显示 Google 设置</string>
     <string name="scope_mi_share">小米互传</string>
     <string name="others_mimirror_all_app">所有应用都可在其它设备上打开</string>
+    <string name="others_mishare_no_auto_off">禁止小米互传自动关闭</string>
+    <string name="others_mishare_no_auto_off_tips">小米互传选择「所有人（10 分钟）」时跳过自动关闭；手动关闭仍然有效。</string>
     <string name="scope_search">搜索</string>
     <string name="scope_security_center">手机管家</string>
     <string name="scope_security_center_pad">平板管家</string>

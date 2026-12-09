@@ -1,7 +1,9 @@
 package dev.lackluster.mihelper.hook.rules.mishare
 
+import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.DexKit
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.utils.MLog
 import org.luckypray.dexkit.query.enums.StringMatchType
 
@@ -20,6 +22,11 @@ object AlwaysOn : BaseHooker() {
     }
 
     override fun onInit() {
+        registerDisposeCleanup(
+            Preferences.MiShare.NO_AUTO_OFF.observe {
+                updateSelfState(it)
+            }
+        )
         autoCloseClass
     }
 
@@ -38,23 +45,10 @@ object AlwaysOn : BaseHooker() {
         if (hookF == null || hookD == null) {
             MLog.w { "MiShare AutoClose methods not found: f=${hookF != null}, d=${hookD != null}" }
         }
-        hookF?.hook {
-            val context = (thisObject as? Any)?.contextField() ?: MiShareState.appContext(classLoader)
-            val always = MiShareState.isAlwaysOn(context)
-            MLog.i { "MiShare AutoClose f always=$always" }
-            if (always) result(null) else result(proceed())
-        }
-        hookD?.hook {
-            val context = (thisObject as? Any)?.contextField() ?: MiShareState.appContext(classLoader)
-            val always = MiShareState.isAlwaysOn(context)
-            MLog.i { "MiShare AutoClose d always=$always" }
-            if (always) result(null) else result(proceed())
-        }
+        hookF?.hook { result(null) }
+        hookD?.hook { result(null) }
         clz.declaredMethods.firstOrNull {
             it.name == "h" && it.parameterCount == 0
-        }?.hook {
-            val context = (thisObject as? Any)?.contextField() ?: MiShareState.appContext(classLoader)
-            if (MiShareState.isAlwaysOn(context)) result(null) else result(proceed())
-        }
+        }?.hook { result(null) }
     }
 }

@@ -203,6 +203,15 @@ private fun OthersPageContent(
             )
         }
         itemPreferenceGroup(
+            titleRes = R.string.ui_title_others_mishare,
+        ) {
+            SwitchPreference(
+                key = Preferences.MiShare.NO_AUTO_OFF,
+                title = stringResource(R.string.others_mishare_no_auto_off),
+                summary = stringResource(R.string.others_mishare_no_auto_off_tips),
+            )
+        }
+        itemPreferenceGroup(
             titleRes = R.string.ui_title_others_search
         ) {
             val searchMoreEngines = rememberPreferenceState(Preferences.Search.MORE_SEARCH_ENGINE)
