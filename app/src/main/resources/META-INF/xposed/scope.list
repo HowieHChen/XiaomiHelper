@@ -16,6 +16,7 @@ com.milink.service
 com.miui.contentextension
 com.miui.guardprovider
 com.miui.home
+com.miui.mishare.connectivity
 com.miui.packageinstaller
 com.miui.personalassistant
 com.miui.player

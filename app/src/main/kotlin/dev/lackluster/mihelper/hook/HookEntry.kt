@@ -20,6 +20,7 @@ import dev.lackluster.mihelper.hook.scopes.MiAi
 import dev.lackluster.mihelper.hook.scopes.MiIntentResolver
 import dev.lackluster.mihelper.hook.scopes.MiLink
 import dev.lackluster.mihelper.hook.scopes.MiMirror
+import dev.lackluster.mihelper.hook.scopes.MiShare
 import dev.lackluster.mihelper.hook.scopes.MiSettings
 import dev.lackluster.mihelper.hook.scopes.MiTrust
 import dev.lackluster.mihelper.hook.scopes.Mms
@@ -157,6 +158,7 @@ class HookEntry : XposedModule() {
         Scope.MI_AI -> MiAi
         Scope.MI_INTENT_RESOLVER -> MiIntentResolver
         Scope.MI_LINK -> MiLink
+        Scope.MI_SHARE -> MiShare
         Scope.MI_MIRROR -> MiMirror
         Scope.MI_TRUST -> MiTrust
         Scope.MI_SETTINGS -> MiSettings
