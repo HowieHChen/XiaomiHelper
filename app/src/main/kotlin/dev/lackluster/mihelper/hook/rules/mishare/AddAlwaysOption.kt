@@ -7,7 +7,7 @@ import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.utils.MLog
 import org.luckypray.dexkit.query.enums.StringMatchType
 
-object AlwaysOn : BaseHooker() {
+object AddAlwaysOption : BaseHooker() {
     override val supportsHotReload = true
     override val supportsRuntimeToggle = true
     override val requireDexKit = true
@@ -23,7 +23,7 @@ object AlwaysOn : BaseHooker() {
 
     override fun onInit() {
         registerDisposeCleanup(
-            Preferences.MiShare.NO_AUTO_OFF.observe {
+            Preferences.MiShare.ADD_ALWAYS_OPTION.observe {
                 updateSelfState(it)
             }
         )
@@ -45,10 +45,28 @@ object AlwaysOn : BaseHooker() {
         if (hookF == null || hookD == null) {
             MLog.w { "MiShare AutoClose methods not found: f=${hookF != null}, d=${hookD != null}" }
         }
-        hookF?.hook { result(null) }
-        hookD?.hook { result(null) }
+        hookF?.hook {
+            if (MiShareState.isAlwaysSelected(MiShareState.appContext(classLoader))) {
+                result(null)
+            } else {
+                result(proceed())
+            }
+        }
+        hookD?.hook {
+            if (MiShareState.isAlwaysSelected(MiShareState.appContext(classLoader))) {
+                result(null)
+            } else {
+                result(proceed())
+            }
+        }
         clz.declaredMethods.firstOrNull {
             it.name == "h" && it.parameterCount == 0
-        }?.hook { result(null) }
+        }?.hook {
+            if (MiShareState.isAlwaysSelected(MiShareState.appContext(classLoader))) {
+                result(null)
+            } else {
+                result(proceed())
+            }
+        }
     }
 }

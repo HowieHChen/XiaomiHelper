@@ -209,9 +209,9 @@ fun OthersCategoryPage(category: OthersCategory) {
                 position = ItemPosition.Single
             ) {
                 SwitchPreference(
-                    key = Preferences.MiShare.NO_AUTO_OFF,
-                    title = stringResource(R.string.others_mishare_no_auto_off),
-                    summary = stringResource(R.string.others_mishare_no_auto_off_tips),
+                    key = Preferences.MiShare.ADD_ALWAYS_OPTION,
+                    title = stringResource(R.string.others_mishare_add_always_option),
+                    summary = stringResource(R.string.others_mishare_add_always_option_tips),
                 )
             }
 

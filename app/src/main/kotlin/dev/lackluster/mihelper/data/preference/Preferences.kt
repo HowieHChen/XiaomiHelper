@@ -123,7 +123,7 @@ object Preferences {
     }
 
     object MiShare {
-        val NO_AUTO_OFF = PreferenceKey("mishare_no_auto_off", false)
+        val ADD_ALWAYS_OPTION = PreferenceKey("mishare_add_always_option", false)
     }
 
     object MiTrust {
