@@ -122,6 +122,10 @@ object Preferences {
         val CONTINUE_ALL_TASKS = PreferenceKey("mismarthub_all_app", false)
     }
 
+    object MiShare {
+        val ADD_ALWAYS_OPTION = PreferenceKey("mishare_add_always_option", false)
+    }
+
     object MiTrust {
         val BLOCK_RISK_CHECK = PreferenceKey("mitrust_skip_risk_check", false)
     }
