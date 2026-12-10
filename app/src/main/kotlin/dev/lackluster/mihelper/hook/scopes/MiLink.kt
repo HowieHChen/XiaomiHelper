@@ -4,6 +4,7 @@ import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.milink.ContinueTasks
 import dev.lackluster.mihelper.hook.rules.milink.FuckHpplay
+import dev.lackluster.mihelper.hook.rules.milink.MiShareAlwaysLabel
 import dev.lackluster.mihelper.hook.rules.shared.FuckAIVS
 
 object MiLink : BaseHooker() {
@@ -15,6 +16,7 @@ object MiLink : BaseHooker() {
     override fun onInit() {
         attach(FuckHpplay)
         attach(ContinueTasks)
+        attach(MiShareAlwaysLabel)
         attach(fuckAIVS)
     }
 }
