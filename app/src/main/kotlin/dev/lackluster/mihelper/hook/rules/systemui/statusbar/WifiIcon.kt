@@ -139,15 +139,19 @@ internal object WifiIcon : BaseHooker() {
         val proxyActivityInOutResFlow: MutableStateFlowCompat<Int>,
         val proxyWifiStandardFlow: MutableStateFlowCompat<Int>,
         val proxyInoutLeftFlow: MutableStateFlowCompat<Boolean>,
+        val proxyWifiIconFlow: MutableStateFlowCompat<Any>,
         val flowJobs: MutableList<Any?>,
     )
 
     private data class WifiIconConfig(
+        private val prefCustomWifi: Boolean,
         private val prefHideActivity: Boolean,
         private val prefActivityRight: Boolean,
         private val prefWifiStandardMode: Int,
         private val prefWifiStandardMap: IntArray,
     ) {
+        val hideWifiIcon: Boolean
+            get() = prefCustomWifi
         val hideActivity: Boolean
             get() = prefHideActivity
         val rightActivity: Boolean
@@ -172,6 +176,7 @@ internal object WifiIcon : BaseHooker() {
         companion object {
             fun getCurrentConfig(): WifiIconConfig {
                 return WifiIconConfig(
+                    prefCustomWifi = Preferences.SystemUI.StatusBar.CustomWifi.ENABLED.get(),
                     prefHideActivity = Preferences.SystemUI.StatusBar.IconDetail.HIDE_WIFI_ACTIVITY.get(),
                     prefActivityRight = Preferences.SystemUI.StatusBar.IconDetail.WIFI_ACTIVITY_RIGHT.get(),
                     prefWifiStandardMode = Preferences.SystemUI.StatusBar.IconDetail.WIFI_STANDARD_MODE.get(),
@@ -195,6 +200,7 @@ internal object WifiIcon : BaseHooker() {
 
             other as WifiIconConfig
 
+            if (prefCustomWifi != other.prefCustomWifi) return false
             if (prefHideActivity != other.prefHideActivity) return false
             if (prefActivityRight != other.prefActivityRight) return false
             if (prefWifiStandardMode != other.prefWifiStandardMode) return false
@@ -206,7 +212,8 @@ internal object WifiIcon : BaseHooker() {
         }
 
         override fun hashCode(): Int {
-            var result = prefHideActivity.hashCode()
+            var result = prefCustomWifi.hashCode()
+            result = 31 * result + prefHideActivity.hashCode()
             result = 31 * result + prefActivityRight.hashCode()
             result = 31 * result + prefWifiStandardMode
             result = 31 * result + prefWifiStandardMap.contentHashCode()
@@ -224,6 +231,12 @@ internal object WifiIcon : BaseHooker() {
     private val clzHiddenWifiIcon by $$"com.android.systemui.statusbar.pipeline.wifi.ui.model.WifiIcon$Hidden".lazyClassOrNull()
     private val clzCarrierMergedWifiNetwork by $$"com.android.systemui.statusbar.pipeline.wifi.shared.model.WifiNetworkModel$CarrierMerged".lazyClassOrNull()
     private val clzActiveWifiNetwork by $$"com.android.systemui.statusbar.pipeline.wifi.shared.model.WifiNetworkModel$Active".lazyClassOrNull()
+
+    private val hiddenWifiIcon by lazy {
+        clzHiddenWifiIcon?.resolve()?.firstFieldOrNull {
+            name = "INSTANCE"
+        }?.get()
+    }
     private val fldWifiExt by lazy {
         clzActiveWifiNetwork?.resolve()?.firstFieldOrNull {
             name = "ext"
@@ -262,6 +275,7 @@ internal object WifiIcon : BaseHooker() {
 
     override fun onInit() {
         listOf(
+            Preferences.SystemUI.StatusBar.CustomWifi.ENABLED,
             Preferences.SystemUI.StatusBar.IconDetail.HIDE_WIFI_ACTIVITY,
             Preferences.SystemUI.StatusBar.IconDetail.WIFI_ACTIVITY_RIGHT,
             Preferences.SystemUI.StatusBar.IconDetail.WIFI_STANDARD_MODE,
@@ -335,6 +349,7 @@ internal object WifiIcon : BaseHooker() {
                             proxyActivityInOutResFlow = MutableStateFlowCompat(0),
                             proxyWifiStandardFlow = MutableStateFlowCompat(0),
                             proxyInoutLeftFlow = MutableStateFlowCompat(false),
+                            proxyWifiIconFlow = MutableStateFlowCompat(null),
                             flowJobs = mutableListOf()
                         )
 
@@ -343,6 +358,7 @@ internal object WifiIcon : BaseHooker() {
                         fldActivityInOutRes.set(thisObject, snapshot.proxyActivityInOutResFlow.toReadonlyStateFlow())
                         fldWifiStandard.set(thisObject, snapshot.proxyWifiStandardFlow.toReadonlyStateFlow())
                         fldInoutLeft.set(thisObject, snapshot.proxyInoutLeftFlow.toReadonlyStateFlow())
+                        fldWifiIcon.set(thisObject, snapshot.proxyWifiIconFlow.toReadonlyStateFlow())
 
                         flowMap[thisObject] = snapshot
                     }
@@ -374,6 +390,7 @@ internal object WifiIcon : BaseHooker() {
                     put(KEY_PROXY_ACTIVITY_IN_OUT_RES, it.value.proxyActivityInOutResFlow.real)
                     put(KEY_PROXY_WIFI_STANDARD, it.value.proxyWifiStandardFlow.real)
                     put(KEY_PROXY_IN_OUT_LEFT, it.value.proxyInoutLeftFlow.real)
+                    put(KEY_PROXY_WIFI_ICON, it.value.proxyWifiIconFlow.real)
                 }
             }.toMutableList()
         }
@@ -394,11 +411,12 @@ internal object WifiIcon : BaseHooker() {
             val proxyActivityInOutResFlow = it[KEY_PROXY_ACTIVITY_IN_OUT_RES]
             val proxyWifiStandardFlow = it[KEY_PROXY_WIFI_STANDARD]
             val proxyInOutLeftFlow = it[KEY_PROXY_IN_OUT_LEFT]
+            val proxyWifiIconFlow = it[KEY_PROXY_WIFI_ICON]
             if (
                 vm != null && clzWifiViewModel?.isInstance(vm) == true &&
                 context != null && scope != null &&
                 activityInOutRes != null && wifiStandard != null && inoutLeft != null && wifiIcon != null && wifiNetwork != null &&
-                proxyActivityInOutResFlow != null && proxyWifiStandardFlow != null && proxyInOutLeftFlow != null
+                proxyActivityInOutResFlow != null && proxyWifiStandardFlow != null && proxyInOutLeftFlow != null && proxyWifiIconFlow != null
             ) {
                 val snapshot = WifiFlowsSnapshot(
                     capturedContext = WeakReference(context),
@@ -411,6 +429,7 @@ internal object WifiIcon : BaseHooker() {
                     proxyActivityInOutResFlow = MutableStateFlowCompat<Int>().of(proxyActivityInOutResFlow),
                     proxyWifiStandardFlow = MutableStateFlowCompat<Int>().of(proxyWifiStandardFlow),
                     proxyInoutLeftFlow = MutableStateFlowCompat<Boolean>().of(proxyInOutLeftFlow),
+                    proxyWifiIconFlow = MutableStateFlowCompat<Any>().of(proxyWifiIconFlow),
                     flowJobs = mutableListOf()
                 )
                 synchronized(this) {
@@ -422,6 +441,14 @@ internal object WifiIcon : BaseHooker() {
     }
 
     private fun initFlows(scope: Any?, snapshot: WifiFlowsSnapshot) {
+        FlowCompat.combineFlows(
+            scope,
+            snapshot.wifiIcon.let { ReadonlyStateFlowCompat<Any>().of(it) }, null,
+            wifiIconConfig, null,
+            snapshot.proxyWifiIconFlow
+        ) { ori, config ->
+            if (config.hideWifiIcon) (hiddenWifiIcon ?: ori) else ori
+        }.let { snapshot.flowJobs.addAll(it) }
         FlowCompat.combineFlows(
             scope,
             snapshot.activityInOutRes.let { ReadonlyStateFlowCompat<Int>().of(it) }, null,
@@ -489,4 +516,5 @@ internal object WifiIcon : BaseHooker() {
     private const val KEY_PROXY_ACTIVITY_IN_OUT_RES = "KEY_PROXY_ACTIVITY_IN_OUT_RES"
     private const val KEY_PROXY_WIFI_STANDARD = "KEY_PROXY_WIFI_STANDARD"
     private const val KEY_PROXY_IN_OUT_LEFT = "KEY_PROXY_IN_OUT_LEFT"
+    private const val KEY_PROXY_WIFI_ICON = "KEY_PROXY_WIFI_ICON"
 }

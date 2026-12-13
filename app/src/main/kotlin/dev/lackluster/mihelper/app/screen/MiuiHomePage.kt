@@ -152,12 +152,12 @@ fun MiuiHomePage() {
                 summary = stringResource(R.string.home_gesture_line_double_tap_tips),
                 options = lineGestureActionOptions,
             )
-            DropDownPreference(
-                key = Preferences.MiuiHome.LINE_GESTURE_SINGLE_TAP,
-                title = stringResource(R.string.home_gesture_line_single_tap),
-                summary = stringResource(R.string.home_gesture_line_single_tap_tips),
-                options = lineGestureActionOptions,
-            )
+//            DropDownPreference(
+//                key = Preferences.MiuiHome.LINE_GESTURE_SINGLE_TAP,
+//                title = stringResource(R.string.home_gesture_line_single_tap),
+//                summary = stringResource(R.string.home_gesture_line_single_tap_tips),
+//                options = lineGestureActionOptions,
+//            )
         }
         itemPreferenceGroup(
             titleRes = R.string.ui_title_home_recent,

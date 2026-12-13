@@ -26,30 +26,69 @@ object WifiIconRenderEngine {
     private val finalIcons = LruCache<CacheKey, Icon>(10)
 
     @Volatile
-    var isPreloaded = false
-        private set
+    private var isBound = false
+
+    @Volatile
+    private var customWifiConfig: CustomWifiConfig = CustomWifiConfig.Default
+    @Volatile
+    var customSvgPath: String = ""
     private var segmentCount = 0
     private var currentDpi = -1
     private var currentDensity = 1f
     private var iconHeightResId = 0
     private var iconHeightPx = 0
-    private var paddingStartDp = 0f
-    private var paddingEndDp = 0f
-    private var signalScale = 1f
 
-    fun preload(context: Context, iconHeightResId: Int, customSvg: String?): Boolean {
+    fun bind(context: Context, iconHeightRes: Int) {
+        iconHeightResId = iconHeightRes
+        ensureEnvironment(context)
+        isBound = true
+    }
+
+    fun unBind() {
         synchronized(this) {
             pictures.clear()
             finalIcons.evictAll()
-            isPreloaded = false
+        }
+        isBound = false
+    }
 
-            segmentCount = 0
-            WifiIconRenderEngine.iconHeightResId = iconHeightResId
+    fun getIcon(context: Context, rawLevel: Int): Icon? {
+        if (!isBound) return null
+        val config = customWifiConfig
 
-            paddingStartDp = Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_PADDING_START.get().coerceAtLeast(0f)
-            paddingEndDp = Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_PADDING_END.get().coerceAtLeast(0f)
-            signalScale = Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_SCALE.get().coerceIn(0.5f, 1.5f)
-            ensureEnvironment(context, true)
+        ensureEnvironment(context)
+        val filled = StackedMobileIconUtils.remapWifiSignalLevel(rawLevel, segmentCount)
+        val isRtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val key = CacheKey(filled, isRtl)
+        finalIcons.get(key)?.let { return it }
+
+        val picture = pictures[filled.toString()] ?: return null
+        if (iconHeightPx <= 0 || picture.height <= 0 || picture.width <= 0) return null
+
+        val contentHeight = max(1, (iconHeightPx * config.scale).roundToInt())
+        val contentWidth = max(1, (contentHeight * picture.width.toFloat() / picture.height).roundToInt())
+
+        val paddingStart = (config.paddingStart * currentDensity).roundToInt()
+        val paddingEnd = (config.paddingEnd * currentDensity).roundToInt()
+        val paddingLeft = if (isRtl) paddingEnd else paddingStart
+        val paddingRight = if (isRtl) paddingStart else paddingEnd
+
+        val bitmap = createBitmap(contentWidth + paddingLeft + paddingRight, iconHeightPx, Bitmap.Config.ALPHA_8)
+        Canvas(bitmap).apply {
+            translate(paddingLeft.toFloat(), (iconHeightPx - contentHeight) / 2f)
+            scale(contentWidth.toFloat() / picture.width, contentHeight.toFloat() / picture.height)
+            drawPicture(picture)
+        }
+        return Icon.createWithBitmap(bitmap).also { finalIcons.put(key, it) }
+    }
+
+    fun ensureConfig(context: Context, config: CustomWifiConfig) {
+        if (config == customWifiConfig) return
+        synchronized(this) {
+            pictures.clear()
+            finalIcons.evictAll()
+
+            customWifiConfig = config
 
             val moduleContext = try {
                 context.createPackageContext(BuildConfig.APPLICATION_ID, Context.CONTEXT_IGNORE_SECURITY)
@@ -68,44 +107,11 @@ object WifiIconRenderEngine {
                 1 -> getAssetSvg(Constants.ASSETS_SVG_WIFI_IOS_26)
                 3 -> getAssetSvg(Constants.ASSETS_SVG_WIFI_IOS_27)
                 4 -> getAssetSvg(Constants.ASSETS_SVG_WIFI_HYPER_OS_2)
-                else -> customSvg?.takeIf { it.isNotBlank() } ?: getAssetSvg(Constants.ASSETS_SVG_WIFI_HYPER_OS_3)
+                else -> customSvgPath.takeIf { it.isNotBlank() } ?: getAssetSvg(Constants.ASSETS_SVG_WIFI_HYPER_OS_3)
             }
 
-            val alphaFilled = Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_ALPHA_FG.get().coerceIn(0f, 1f)
-            val alphaBackground = Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_ALPHA_BG.get().coerceIn(0f, 1f)
-
-            segmentCount = StackedMobileIconUtils.generateWifiSignalPictures(wifiSVGString, pictures, alphaFilled, alphaBackground) ?: return false
-            isPreloaded = true
-            return true
+            segmentCount = StackedMobileIconUtils.generateWifiSignalPictures(wifiSVGString, pictures, config.alphaFg, config.alphaBg) ?: return
         }
-    }
-
-    fun getIcon(context: Context, rawLevel: Int): Icon? {
-        if (!isPreloaded) return null
-        ensureEnvironment(context)
-        val filled = StackedMobileIconUtils.remapWifiSignalLevel(rawLevel, segmentCount)
-        val isRtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val key = CacheKey(filled, isRtl)
-        finalIcons.get(key)?.let { return it }
-
-        val picture = pictures[filled.toString()] ?: return null
-        if (iconHeightPx <= 0 || picture.height <= 0 || picture.width <= 0) return null
-
-        val contentHeight = max(1, (iconHeightPx * signalScale).roundToInt())
-        val contentWidth = max(1, (contentHeight * picture.width.toFloat() / picture.height).roundToInt())
-
-        val paddingStart = (paddingStartDp * currentDensity).roundToInt()
-        val paddingEnd = (paddingEndDp * currentDensity).roundToInt()
-        val paddingLeft = if (isRtl) paddingEnd else paddingStart
-        val paddingRight = if (isRtl) paddingStart else paddingEnd
-
-        val bitmap = createBitmap(contentWidth + paddingLeft + paddingRight, iconHeightPx, Bitmap.Config.ALPHA_8)
-        Canvas(bitmap).apply {
-            translate(paddingLeft.toFloat(), (iconHeightPx - contentHeight) / 2f)
-            scale(contentWidth.toFloat() / picture.width, contentHeight.toFloat() / picture.height)
-            drawPicture(picture)
-        }
-        return Icon.createWithBitmap(bitmap).also { finalIcons.put(key, it) }
     }
 
     private fun ensureEnvironment(context: Context, force: Boolean = false) {

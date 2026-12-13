@@ -24,7 +24,8 @@ namespace mihelper {
         void prepare_installations(const ControlReply &reply, const NativeApiEntries *api);
 
         Image image_;
-        State icon_, report_, clear_button_, fake_nav_, hotseat_, color_scheme_, real_memory_, recent_;
+        State icon_, report_, clear_button_, fake_nav_, hotseat_, color_scheme_, real_memory_, recent_,
+                line_gesture_;
         bool recent_admitted_ = false;
         uint64_t recent_attempt_epoch_ = 0, recent_attempt_revision_ = 0;
     };

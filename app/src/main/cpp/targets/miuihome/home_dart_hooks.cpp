@@ -4,6 +4,7 @@
 #include "appearance/force_color_scheme.h"
 #include "dialog/remove_report.h"
 #include "dock/remove_hotseat_limit.h"
+#include "gesture/line_gesture.h"
 #include "recent/clear_button.h"
 #include "recent/hide_fake_nav_bar.h"
 #include "recent/recent_card_anim.h"
@@ -39,6 +40,9 @@ namespace mihelper {
                  prepare_color_scheme, install_color_scheme},
                 {"ShowRealMemory", real_memory_, reply.show_real_memory && !real_memory_.checked,
                  prepare_real_memory, install_real_memory},
+                {"LineGesture", line_gesture_,
+                 (reply.line_double_tap || reply.line_long_press) && !line_gesture_.checked,
+                 prepare_line_gesture, install_line_gesture},
         };
         const bool recent_pending = reply.recent_animation && !recent_.checked;
         const auto epoch = uint64_t(reply.epoch);
@@ -118,6 +122,8 @@ namespace mihelper {
         update_hotseat_limit(reply.remove_hotseat_limit && hotseat_.installed ? expires : 0);
         if (color_scheme_.installed) update_color_scheme(reply.color_scheme, expires);
         update_real_memory(reply.show_real_memory && real_memory_.installed ? expires : 0);
+        if (line_gesture_.installed)
+            update_line_gesture(reply.line_double_tap, reply.line_long_press, expires);
         update_recent_card(reply.recent_animation && recent_.installed,
                            uint64_t(reply.epoch), uint64_t(reply.recent_revision), expires);
     }
@@ -130,6 +136,7 @@ namespace mihelper {
         update_hotseat_limit(0);
         update_color_scheme(0, 0);
         update_real_memory(0);
+        update_line_gesture(0, 0, 0);
         disable_recent_card();
     }
 }

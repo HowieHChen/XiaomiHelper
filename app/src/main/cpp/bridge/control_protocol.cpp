@@ -4,6 +4,9 @@ namespace mihelper {
     ReplyValidity validate_control_reply(const ControlReply &r, uint64_t started, uint64_t now,
                                          uint64_t epoch, uint64_t revision, uint32_t mode) {
         if (r.magic != kControlMagic || (r.version < 2 || r.version > kControlVersion) ||
+            r.line_double_tap < 0 || r.line_double_tap > 12 ||
+            r.line_long_press < 0 || r.line_long_press > 12 ||
+            (r.version < 14 && (r.line_double_tap || r.line_long_press)) ||
             r.restore_minus_setting < 0 || r.restore_minus_setting > 1 ||
             (r.version < 13 && r.restore_minus_setting) ||
             r.show_real_memory < 0 || r.show_real_memory > 1 || (r.version < 12 && r.show_real_memory) ||
@@ -30,7 +33,8 @@ namespace mihelper {
                    !r.predictive_progress && !r.icon_anim_options && !r.remove_report &&
                    !r.clear_button_mode && !r.hide_fake_nav_bar &&
                    !r.remove_hotseat_limit && !r.color_scheme && !r.show_real_memory &&
-                   !r.restore_minus_setting ? ReplyValidity::Unavailable
+                   !r.restore_minus_setting && !r.line_double_tap && !r.line_long_press
+                                                  ? ReplyValidity::Unavailable
                                                   : ReplyValidity::Invalid;
         if (r.lease_ms < 1000 || r.lease_ms > 5000 || !started || now < started ||
             now - started >= uint64_t(r.lease_ms) * 1000000 || uint64_t(r.epoch) < epoch ||

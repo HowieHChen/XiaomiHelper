@@ -4,11 +4,13 @@ package dev.lackluster.mihelper.hook.nativebridge
 internal object NativeHomeProtocol {
     const val DESCRIPTOR = "android.view.IWindowManager"
     const val TRANSACTION = 0x004d484e
+    const val LINE_GESTURE_TRANSACTION = TRANSACTION + 1
     const val MAGIC = 0x4d484e32
-    const val VERSION = 13
+    const val VERSION = 14
     const val LEGACY_VERSION = 2
     const val REQUEST_BYTES = 24
-    const val REPLY_BYTES = 100
+    const val REPLY_BYTES = 108
+    const val LINE_GESTURE_BYTES = 12
     const val LEASE_MS = 3000
     const val MODES = 7 // 0 stock, 1 enhanced (native effect 0), 2 disabled
     const val ICON_ZOOM = 1
@@ -23,10 +25,18 @@ internal object NativeHomeProtocol {
         val predictiveProgress: Boolean = false, val predictiveRevision: Long = 1,
         val iconAnimOptions: Int = 0, val removeReport: Boolean = false, val clearButtonMode: Int = 0,
         val hideFakeNavBar: Boolean = false, val removeHotseatLimit: Boolean = false,
-        val colorScheme: Int = 0, val showRealMemory: Boolean = false) {
+        val colorScheme: Int = 0, val showRealMemory: Boolean = false,
+        val lineDoubleTap: Int = 0, val lineLongPress: Int = 0) {
+        fun lineAction(gesture: Int) = when (gesture) {
+            0 -> lineDoubleTap
+            1 -> lineLongPress
+            else -> 0
+        }
+
         fun unavailable() = copy(mode = 0, available = false, debugLogging = false, recentAnimation = false,
             predictiveProgress = false, iconAnimOptions = 0, removeReport = false, clearButtonMode = 0,
-            hideFakeNavBar = false, removeHotseatLimit = false, colorScheme = 0, showRealMemory = false)
+            hideFakeNavBar = false, removeHotseatLimit = false, colorScheme = 0, showRealMemory = false,
+            lineDoubleTap = 0, lineLongPress = 0)
     }
 
     // Two bits per preference. Values are auto, light foreground and dark foreground.
@@ -51,10 +61,12 @@ internal object NativeHomeProtocol {
         require(config.iconAnimOptions and ICON_ANIM_OPTIONS.inv() == 0)
         require(config.clearButtonMode in 0..2)
         require(validColorScheme(config.colorScheme))
+        require(config.lineDoubleTap in 0..12 && config.lineLongPress in 0..12)
         require(config.available || (config.mode == 0 && !config.recentAnimation &&
             !config.predictiveProgress && config.iconAnimOptions == 0 && !config.removeReport &&
             config.clearButtonMode == 0 && !config.hideFakeNavBar && !config.removeHotseatLimit &&
-            config.colorScheme == 0 && !config.showRealMemory))
+            config.colorScheme == 0 && !config.showRealMemory &&
+            config.lineDoubleTap == 0 && config.lineLongPress == 0))
         writeInt(MAGIC)
         writeInt(version)
         writeInt(if (config.available) 1 else 0)
@@ -80,5 +92,9 @@ internal object NativeHomeProtocol {
         if (version >= 11) writeInt(config.colorScheme)
         if (version >= 12) writeInt(if (config.showRealMemory) 1 else 0)
         if (version >= 13) writeInt(0) // Keep MinusSettings disabled for older native clients.
+        if (version >= 14) {
+            writeInt(config.lineDoubleTap)
+            writeInt(config.lineLongPress)
+        }
     }
 }

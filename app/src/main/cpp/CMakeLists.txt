@@ -34,6 +34,8 @@ add_library(mihelper_native SHARED
     targets/miuihome/anim/disable_icon_anim.cpp
     targets/miuihome/resolvers/icon_anim_resolver.cpp
     targets/miuihome/gesture/back_gesture_haptic.cpp
+    targets/miuihome/gesture/line_gesture.cpp
+    targets/miuihome/resolvers/line_gesture_resolver.cpp
     targets/miuihome/gesture/predictive_back_progress.cpp
     targets/miuihome/resolvers/predictive_back_resolver.cpp
     targets/miuihome/recent/recent_card_anim.cpp

@@ -32,7 +32,7 @@ internal class NativeHomeCallerVerifier(private val loader: ClassLoader) {
     private val lock = Any()
     private val task = Any()
     @Volatile private var closed = false
-    private var context: Context? = null
+    @Volatile private var context: Context? = null
     private var lastDiagnostic: String? = null
 
     private val gate = NativeHomeCallerGate { uid, pid, complete ->
@@ -44,6 +44,8 @@ internal class NativeHomeCallerVerifier(private val loader: ClassLoader) {
     }
 
     fun allows(uid: Int, pid: Int): Boolean = gate.allows(uid, pid)
+
+    fun systemContext(): Context? = if (closed) null else context
 
     fun close() {
         context = null

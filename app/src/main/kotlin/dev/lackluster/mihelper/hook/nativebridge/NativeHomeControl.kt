@@ -83,6 +83,15 @@ class NativeHomeControl internal constructor(private val clock: () -> Long = Sys
         }
     }
 
+    internal fun setLineGestures(doubleTap: Int, longPress: Int) {
+        require(doubleTap in 0..12 && longPress in 0..12)
+        state.updateAndGet { old ->
+            if (old.disposed ||
+                (old.config.lineDoubleTap == doubleTap && old.config.lineLongPress == longPress)) old
+            else old.copy(config = old.config.copy(lineDoubleTap = doubleTap, lineLongPress = longPress))
+        }
+    }
+
     // Logging is independent of the haptic revision: toggling it must not retire
     // an in-flight gesture or its one-shot blocker.
     fun setDebugLogging(enabled: Boolean) {
@@ -108,7 +117,8 @@ class NativeHomeControl internal constructor(private val clock: () -> Long = Sys
                 recentAnimation = false, recentRevision = old.config.recentRevision + 1, available = false,
                 predictiveProgress = false, predictiveRevision = old.config.predictiveRevision + 1,
                 iconAnimOptions = 0, removeReport = false, clearButtonMode = 0, hideFakeNavBar = false,
-                removeHotseatLimit = false, colorScheme = 0, showRealMemory = false))
+                removeHotseatLimit = false, colorScheme = 0, showRealMemory = false,
+                lineDoubleTap = 0, lineLongPress = 0))
         }
     }
 
@@ -119,7 +129,8 @@ class NativeHomeControl internal constructor(private val clock: () -> Long = Sys
                 recentRevision = old.config.recentRevision + 1, available = false,
                 predictiveProgress = false, predictiveRevision = old.config.predictiveRevision + 1,
                 iconAnimOptions = 0, removeReport = false, clearButtonMode = 0, hideFakeNavBar = false,
-                removeHotseatLimit = false, colorScheme = 0, showRealMemory = false),
+                removeHotseatLimit = false, colorScheme = 0, showRealMemory = false,
+                lineDoubleTap = 0, lineLongPress = 0),
                 disposed = true)
         }
     }

@@ -20,6 +20,7 @@ import dev.lackluster.mihelper.hook.rules.systemui.compat.ReadonlyStateFlowCompa
 import dev.lackluster.mihelper.hook.rules.systemui.compat.TripleCompat
 import dev.lackluster.mihelper.hook.utils.HostExecutor
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.d
 import dev.lackluster.mihelper.hook.utils.e
 import dev.lackluster.mihelper.hook.utils.toTyped
@@ -34,6 +35,7 @@ object StackedMobileIcon : StaticHooker() {
     private val defFontPath by lazy {
         SystemProperties.get("ro.miui.ui.font.mi_font_path", VARIABLE_FONT_DEFAULT_PATH)
     }
+    private val configFlow by lazy { MutableStateFlowCompat<StackedMobileConfig>(null) }
 
     private val simCacheMap = HashMap<Int, SimPipelineCache>()
     private val flowJobs = mutableListOf<Any?>()
@@ -104,7 +106,7 @@ object StackedMobileIcon : StaticHooker() {
         }
     }
 
-    private val clzSignalIconModelCellular by $$"com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel$Cellular".lazyClassOrNull()
+    private val clzSignalIconModelCellular by $$"com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel$CellularTypeIconModel$Cellular".lazyClassOrNull()
     private val fldLevel by lazy {
         clzSignalIconModelCellular?.resolve()?.firstFieldOrNull {
             name = "level"
@@ -162,7 +164,22 @@ object StackedMobileIcon : StaticHooker() {
     }
 
     override fun onInit() {
-        updateSelfState(enabled)
+        StackedMobileConfig.observedPreferences.forEach { preference ->
+            registerDisposeCleanup(preference.observe(false) { checkState() })
+        }
+        checkState()
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.StackedMobile.ENABLED.observe {
+                updateSelfState(it)
+            }
+        )
+    }
+
+    @Synchronized
+    private fun checkState() {
+        if (isActive) {
+            configFlow.setValue(StackedMobileConfig.getCurrentConfig())
+        }
     }
 
     override fun onHook() {

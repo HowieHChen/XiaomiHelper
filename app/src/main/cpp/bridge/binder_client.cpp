@@ -16,45 +16,50 @@ namespace mihelper {
         binder_status_t on_transact(AIBinder *, transaction_code_t, const AParcel *, AParcel *) {
             return STATUS_UNKNOWN_TRANSACTION;
         }
+
+        AIBinder *open_window(int32_t &error) {
+            // Some NDKs omit binder_manager.h; HYOS exports this nonblocking lookup.
+            using CheckService = AIBinder *(*)(const char *);
+            const auto check_service = reinterpret_cast<CheckService>(
+                    dlsym(RTLD_DEFAULT, "AServiceManager_checkService"));
+            if (!check_service) {
+                error = kControlLookupUnavailable;
+                return nullptr;
+            }
+            AIBinder *window = check_service("window");
+            if (!window) {
+                error = kControlWindowUnavailable;
+                return nullptr;
+            }
+            const AIBinder_Class *existing = AIBinder_getClass(window);
+            if (existing) {
+                const char *descriptor = AIBinder_Class_getDescriptor(existing);
+                if (descriptor && std::strcmp(descriptor, kDescriptor) == 0) return window;
+            } else {
+                static const AIBinder_Class *type = AIBinder_Class_define(
+                        kDescriptor, on_create, on_destroy, on_transact);
+                if (type && AIBinder_associateClass(window, type)) return window;
+            }
+            AIBinder_decStrong(window);
+            error = kControlDescriptorMismatch;
+            return nullptr;
+        }
     }
 
     bool query_home_control(uint32_t modes, uint32_t status, uint64_t revision, ControlReply &reply,
                             int32_t &error) {
         reply = {};
         error = 0;
-        // Not all NDKs expose binder_manager.h. The HYOS system image exports the
-        // nonblocking service lookup, as used by HyperCeiler's HYOS control path.
-        using CheckService = AIBinder *(*)(const char *);
-        const auto check_service = reinterpret_cast<CheckService>(dlsym(RTLD_DEFAULT,
-                                                                        "AServiceManager_checkService"));
-        if (!check_service) {
-            error = kControlLookupUnavailable;
-            return false;
-        }
-        AIBinder *window = check_service("window");
-        if (!window) {
-            error = kControlWindowUnavailable;
-            return false;
-        }
-        const AIBinder_Class *existing = AIBinder_getClass(window);
-        bool associated = false;
-        if (existing) {
-            const char *descriptor = AIBinder_Class_getDescriptor(existing);
-            associated = descriptor && std::strcmp(descriptor, kDescriptor) == 0;
-        } else {
-            static const AIBinder_Class *type = AIBinder_Class_define(kDescriptor, on_create,
-                                                                      on_destroy, on_transact);
-            associated = type && AIBinder_associateClass(window, type);
-        }
+        AIBinder *window = open_window(error);
+        if (!window) return false;
         binder_status_t result = STATUS_BAD_VALUE;
         bool valid = false;
-        // v12 appends the real-memory preference.
         for (int32_t version = kControlVersion; version >= 2; --version) {
             result = STATUS_BAD_VALUE;
             AParcel *input = nullptr;
             AParcel *output = nullptr;
             reply = {};
-            if (associated && AIBinder_prepareTransaction(window, &input) == STATUS_OK && input &&
+            if (AIBinder_prepareTransaction(window, &input) == STATUS_OK && input &&
                 AParcel_writeInt32(input, kControlMagic) == STATUS_OK &&
                 AParcel_writeInt32(input, version) == STATUS_OK &&
                 AParcel_writeInt32(input, static_cast<int32_t>(modes)) == STATUS_OK &&
@@ -62,7 +67,8 @@ namespace mihelper {
                 AParcel_writeInt64(input, static_cast<int64_t>(revision)) == STATUS_OK)
                 result = AIBinder_transact(window, kControlTransaction, &input, &output, 0);
             if (input) AParcel_delete(input);
-            constexpr int32_t reply_sizes[] = {40, 44, 56, 68, 72, 76, 80, 84, 88, 92, 96, kControlReplyBytes};
+            constexpr int32_t reply_sizes[] =
+                    {40, 44, 56, 68, 72, 76, 80, 84, 88, 92, 96, 100, kControlReplyBytes};
             valid = result == STATUS_OK && output &&
                     AParcel_getDataSize(output) == reply_sizes[version - 2] &&
                     AParcel_readInt32(output, &reply.magic) == STATUS_OK &&
@@ -86,6 +92,8 @@ namespace mihelper {
                     (version < 11 || AParcel_readInt32(output, &reply.color_scheme) == STATUS_OK) &&
                     (version < 12 || AParcel_readInt32(output, &reply.show_real_memory) == STATUS_OK) &&
                     (version < 13 || AParcel_readInt32(output, &reply.restore_minus_setting) == STATUS_OK) &&
+                    (version < 14 || (AParcel_readInt32(output, &reply.line_double_tap) == STATUS_OK &&
+                                      AParcel_readInt32(output, &reply.line_long_press) == STATUS_OK)) &&
                     AParcel_getDataPosition(output) == AParcel_getDataSize(output);
             if (output) AParcel_delete(output);
             // Never downgrade a denied or malformed reply.
@@ -93,8 +101,28 @@ namespace mihelper {
         }
         AIBinder_decStrong(window);
         if (!valid)
-            error = !associated ? kControlDescriptorMismatch :
-                    result != STATUS_OK ? result : kControlInvalidReply;
+            error = result != STATUS_OK ? result : kControlInvalidReply;
+        return valid;
+    }
+
+    bool dispatch_home_line_gesture(unsigned gesture, unsigned action) {
+        int32_t error = 0;
+        AIBinder *window = open_window(error);
+        if (!window) return false;
+
+        AParcel *input = nullptr;
+        AParcel *output = nullptr;
+        int32_t accepted = 0;
+        const bool valid = AIBinder_prepareTransaction(window, &input) == STATUS_OK && input &&
+                AParcel_writeInt32(input, kControlMagic) == STATUS_OK &&
+                AParcel_writeInt32(input, static_cast<int32_t>(gesture)) == STATUS_OK &&
+                AParcel_writeInt32(input, static_cast<int32_t>(action)) == STATUS_OK &&
+                AIBinder_transact(window, kLineGestureTransaction, &input, &output, 0) == STATUS_OK &&
+                output && AParcel_getDataSize(output) == sizeof(accepted) &&
+                AParcel_readInt32(output, &accepted) == STATUS_OK && accepted == 1;
+        if (input) AParcel_delete(input);
+        if (output) AParcel_delete(output);
+        AIBinder_decStrong(window);
         return valid;
     }
 }
