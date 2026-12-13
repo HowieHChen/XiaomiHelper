@@ -215,11 +215,6 @@ private fun SystemUIPageContent(
                 title = stringResource(R.string.systemui_notif_suppress_fold),
                 summary = stringResource(R.string.systemui_notif_suppress_fold_tips),
             )
-            SwitchPreference(
-                key = Preferences.SystemUI.NotifCenter.MIUIX_EXPAND_BUTTON,
-                title = stringResource(R.string.systemui_notif_miuix_expand_btn),
-                summary = stringResource(R.string.systemui_notif_miuix_expand_btn_tips),
-            )
             val autoExpandNotif = rememberPreferenceState(Preferences.SystemUI.NotifCenter.AUTO_EXPAND_NOTIF)
             DropDownPreference(
                 title = stringResource(R.string.systemui_notif_expand_notif),
@@ -235,12 +230,12 @@ private fun SystemUIPageContent(
                     summary = stringResource(R.string.systemui_notif_expand_ignore_focus_tips),
                 )
             }
-            val isNotifLayoutOptOn = rememberPreferenceState(Preferences.SystemUI.NotifCenter.ENABLE_LAYOUT_RANK_OPT)
+            val isPinAppNotificationsOn = rememberPreferenceState(Preferences.SystemUI.NotifCenter.LR_OPT_PINNED_APPS_ENABLED)
             TextPreference(
-                title = stringResource(R.string.systemui_notif_lr_opt),
-                summary = stringResource(R.string.systemui_notif_lr_opt_tips),
-                value = stringResource(if (isNotifLayoutOptOn.value) R.string.common_on else R.string.common_off),
-                onClick = { onAction(SystemUIAction.NavigateTo(Route.NotifLayoutOpt)) },
+                title = stringResource(R.string.systemui_notif_lr_pinned_apps),
+                summary = stringResource(R.string.systemui_notif_lr_pinned_apps_tips),
+                value = stringResource(if (isPinAppNotificationsOn.value) R.string.common_on else R.string.common_off),
+                onClick = { onAction(SystemUIAction.NavigateTo(Route.NotifPinnedApps)) },
             )
             TextPreference(
                 title = stringResource(R.string.systemui_notif_media_control_style),

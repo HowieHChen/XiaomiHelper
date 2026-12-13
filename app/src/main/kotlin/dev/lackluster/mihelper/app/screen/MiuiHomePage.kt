@@ -88,15 +88,15 @@ fun MiuiHomePage() {
                 title = stringResource(R.string.home_anim_folder_icon_darken),
             )
         }
-        itemPreferenceGroup(
-            titleRes = R.string.ui_title_home_folder,
-        ) {
-            SwitchPreference(
-                key = Preferences.MiuiHome.FOLDER_ADAPT_SIZE,
-                title = stringResource(R.string.home_folder_adapt_icon_size),
-                summary = stringResource(R.string.home_folder_adapt_icon_size_tips),
-            )
-        }
+//        itemPreferenceGroup(
+//            titleRes = R.string.ui_title_home_folder,
+//        ) {
+//            SwitchPreference(
+//                key = Preferences.MiuiHome.FOLDER_ADAPT_SIZE,
+//                title = stringResource(R.string.home_folder_adapt_icon_size),
+//                summary = stringResource(R.string.home_folder_adapt_icon_size_tips),
+//            )
+//        }
         itemPreferenceGroup(
             key = R.string.ui_title_home_gesture,
             titleRes = R.string.ui_title_home_gesture,
@@ -173,12 +173,12 @@ fun MiuiHomePage() {
                 onValueChange = { clearButton.value = it },
                 options = recentsClearButtonOptions,
             )
-            AnimatedVisibility(visible = clearButton.value == 2 && !Device.isPad) {
-                SwitchPreference(
-                    key = Preferences.MiuiHome.RECENT_MEM_INFO_CLEAR,
-                    title = stringResource(R.string.home_recent_mem_info_clear),
-                )
-            }
+//            AnimatedVisibility(visible = clearButton.value == 2 && !Device.isPad) {
+//                SwitchPreference(
+//                    key = Preferences.MiuiHome.RECENT_MEM_INFO_CLEAR,
+//                    title = stringResource(R.string.home_recent_mem_info_clear),
+//                )
+//            }
             AnimatedVisibility(visible = !Device.isPad) {
                 SwitchPreference(
                     key = Preferences.MiuiHome.SHOW_RECENT_REAL_MEMORY,
@@ -202,10 +202,10 @@ fun MiuiHomePage() {
                 key = Preferences.MiuiHome.REMOVE_DOCK_NUM_LIMIT,
                 title = stringResource(R.string.home_others_dock_remove_num_limit),
             )
-            SwitchPreference(
-                key = Preferences.MiuiHome.RESTORE_MINUS_SETTING,
-                title = stringResource(R.string.home_others_show_minus_setting),
-            )
+//            SwitchPreference(
+//                key = Preferences.MiuiHome.RESTORE_MINUS_SETTING,
+//                title = stringResource(R.string.home_others_show_minus_setting),
+//            )
             SwitchPreference(
                 key = Preferences.MiuiHome.DISABLE_RECENT_FAKE_NAVBAR,
                 title = stringResource(R.string.home_others_hide_fake_navbar),

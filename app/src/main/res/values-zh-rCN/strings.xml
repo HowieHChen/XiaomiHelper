@@ -624,6 +624,7 @@
     <string name="icon_tuner_general_order_swap">交换移动网络和 WLAN</string>
     <string name="icon_tuner_general_order_tips">通过重新排列图标列表中的顺序来修改图标位置</string>
     <string name="icon_tuner_position_demo_mobile">移动网络（演示模式）</string>
+    <string name="icon_tuner_other_hide_privacy_dot">只显示提示点</string>
     <string name="icon_tuner_position_reset_default">重置为默认值</string>
     <string name="icon_detail_net_speed_style_separate_tri_outline">分离（自适应三角）</string>
     <string name="icon_detail_net_speed_refresh_tips">每秒计算一次网速，而不是每四秒计算一次</string>
