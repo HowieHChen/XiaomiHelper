@@ -24,15 +24,23 @@ package dev.lackluster.mihelper.hook.rules.systemui.plugin
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object HideEditButton : StaticHooker() {
+object HideEditButton : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
+
     override fun onInit() {
-        updateSelfState(Preferences.SystemUI.Plugin.CONTROL_CENTER_HIDE_EDIT.get())
+        registerDisposeCleanup(
+            Preferences.SystemUI.Plugin.CONTROL_CENTER_HIDE_EDIT.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         "miui.systemui.controlcenter.panel.main.qs.EditButtonController".toClassOrNull()?.apply {
             resolve().firstMethodOrNull {
                 name = "available"

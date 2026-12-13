@@ -27,7 +27,10 @@ class ReadonlyStateFlowCompat<T>() : IStateFlowCompat<T> {
     companion object {
         private val fldMutableStateFlow by lazy {
             clzReadonlyStateFlow?.resolve()?.firstFieldOrNull {
-                type("kotlinx.coroutines.flow.MutableStateFlow")
+                type {
+                    it.name == "kotlinx.coroutines.flow.MutableStateFlow" ||
+                            it.name == "kotlinx.coroutines.flow.StateFlow"
+                }
             }?.self
         }
     }

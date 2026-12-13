@@ -20,40 +20,115 @@
 
 package dev.lackluster.mihelper.hook.rules.systemui.statusbar
 
+import android.os.Handler
+import android.os.Looper
+import android.util.Pair
+import androidx.core.os.postDelayed
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.MutableStateFlowCompat
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
 
 
-object NotificationMaxNumber : StaticHooker() {
-    private val internalMaxIconFlow by lazy {
-        MutableStateFlowCompat(3)
-    }
+object NotificationMaxNumber : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
+    private val internalMaxIconFlow by lazy { MutableStateFlowCompat(3) }
+    private val oriRegionFlow by lazy { MutableStateFlowCompat("") }
+    @Volatile
+    private var region = ""
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private const val TASK_TAG = "NotificationMaxNumber"
 
     override fun onInit() {
-        updateSelfState(Preferences.SystemUI.StatusBar.ENABLE_NOTIF_MAX_COUNT.get())
-        Preferences.SystemUI.StatusBar.NOTIF_MAX_COUNT.observe {
-            internalMaxIconFlow.setValue(it)
-        }
-    }
-
-    override fun onHook() {
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.ENABLE_NOTIF_MAX_COUNT.observe {
+                updateSelfState(it)
+            }
+        )
         "com.android.systemui.statusbar.policy.NotificationIconObserver".toClassOrNull()?.apply {
-            val maxIconFlow = resolve().firstFieldOrNull {
-                name = "maxIconFlow"
+            val fldRegionFlow = resolve().firstFieldOrNull {
+                name = "regionFlow"
             }?.toTyped<Any>()
             resolve().firstConstructorOrNull()?.hook {
                 val ori = proceed()
-                maxIconFlow?.set(
-                    thisObject,
-                    internalMaxIconFlow.toReadonlyStateFlow()
-                )
+                fldRegionFlow?.get(thisObject)?.let {
+                    oriRegionFlow.of(it)
+                    region = oriRegionFlow.getValue() ?: ""
+                }
                 result(ori)
             }
+            resolve().firstMethodOrNull {
+                name = "onRegionChanged"
+            }?.hook {
+                (getArg(0) as? String)?.let {
+                    region = it
+                }
+                result(proceed())
+            }
         }
+    }
+
+    override fun onStart() {
+        val token = captureActivation()
+
+        registerStopCleanup(
+            Preferences.SystemUI.StatusBar.NOTIF_MAX_COUNT.observe {
+                synchronized(session.lock) {
+                    if (isCurrentActivation(token)) {
+                        internalMaxIconFlow.setValue(it)
+                        heartbeat()
+                    }
+                }
+            }
+        )
+        $$"com.android.systemui.statusbar.policy.NotificationIconObserver$maxIconFlow$1".toClassOrNull()?.apply {
+            resolve().firstMethodOrNull {
+                name = "invoke"
+            }?.hook {
+                val newArgs = args.toTypedArray()
+                internalMaxIconFlow.getValue()?.let {
+                    newArgs[0] = Integer.valueOf(it)
+                }
+                result(proceed(newArgs))
+            }
+        }
+    }
+
+    private fun heartbeat() {
+        mainHandler.removeCallbacksAndMessages(TASK_TAG)
+        mainHandler.post { oriRegionFlow.setValue("invalid") }
+        mainHandler.postDelayed(500L, TASK_TAG) { oriRegionFlow.setValue(region) }
+    }
+
+    override fun onStop() {
+        heartbeat()
+    }
+
+    override fun onDispose() {
+        mainHandler.removeCallbacksAndMessages(null)
+    }
+
+    override fun onSaveReloadState(): Any {
+        return Pair(oriRegionFlow.real, region)
+    }
+
+    override fun onRestoreReloadState(state: Any?) {
+        if (state != null && state is Pair<*, *>) {
+            val oriFlow = state.first
+            val oriRegion = state.second as? String
+            if (oriFlow != null && oriRegion != null) {
+                oriRegionFlow.of(oriFlow)
+                region = oriRegion
+            }
+        }
+    }
+
+    override fun onReloadReady() {
+        heartbeat()
     }
 }

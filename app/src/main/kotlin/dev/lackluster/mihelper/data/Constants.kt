@@ -80,8 +80,9 @@ object Constants {
         const val ALARM_CLOCK = "alarm_clock"
         const val ZEN = "zen"
         const val VOLUME = "volume"
-
+        const val MOBILE = "mobile"
         const val DEMO_MOBILE = "demo_mobile"
+        const val WIFI = "wifi"
         const val DEMO_WIFI = "demo_wifi"
 
         const val COMPOUND_ICON_STUB = "compound_stub"

@@ -20,24 +20,24 @@
 
 package dev.lackluster.mihelper.hook.rules.systemui.lockscreen
 
+import android.graphics.Typeface
 import android.widget.TextView
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiKeyguardStatusBarView
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.getTypeface
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object CarrierLabelFontWeight : StaticHooker() {
-    private val valueLockScreenCarrierFW by Preferences.SystemUI.StatusBar.Font.LOCK_SCREEN_CARRIER_WEIGHT.lazyGet()
-    private val modifyLockScreenCarrierFW by lazy {
-        Preferences.SystemUI.StatusBar.Font.CUSTOM_LOCK_SCREEN_CARRIER.get() && valueLockScreenCarrierFW in 1..1000
-    }
-    private val typefaceLockScreenCarrierFW by lazy {
-        getTypeface(valueLockScreenCarrierFW)
-    }
+object CarrierLabelFontWeight : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
+
+    @Volatile
+    private var valueLockScreenCarrierFW = Preferences.SystemUI.StatusBar.Font.LOCK_SCREEN_CARRIER_WEIGHT.default
+    @Volatile
+    private var typefaceLockScreenCarrierFW = Typeface.DEFAULT_BOLD
     private val clzMiuiCarrierTextLayout by "com.android.systemui.controlcenter.shade.MiuiCarrierTextLayout".lazyClassOrNull()
     private val fldLeftCarrierTextView by lazy {
         clzMiuiCarrierTextLayout?.resolve()?.firstFieldOrNull {
@@ -57,14 +57,21 @@ object CarrierLabelFontWeight : StaticHooker() {
     }
 
     override fun onInit() {
-        updateSelfState(modifyLockScreenCarrierFW)
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.Font.CUSTOM_LOCK_SCREEN_CARRIER.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
+        registerStopCleanup(
+            Preferences.SystemUI.StatusBar.Font.LOCK_SCREEN_CARRIER_WEIGHT.observe {
+                valueLockScreenCarrierFW = it
+                typefaceLockScreenCarrierFW = getTypeface(valueLockScreenCarrierFW)
+            }
+        )
         clzMiuiKeyguardStatusBarView?.apply {
-            val mCarrierLabel = resolve().optional(true).firstFieldOrNull {
-                name = "mCarrierLabel"
-            }?.toTyped<TextView>()
             val mCarrierTextLayout = resolve().optional(true).firstFieldOrNull {
                 name = "mCarrierTextLayout"
             }?.toTyped<Any>()
@@ -74,7 +81,6 @@ object CarrierLabelFontWeight : StaticHooker() {
                 }
             }.hookAll {
                 val ori = proceed()
-                mCarrierLabel?.get(thisObject)?.typeface = typefaceLockScreenCarrierFW
                 mCarrierTextLayout?.get(thisObject)?.let {
                     listOfNotNull(
                         fldLeftCarrierTextView?.get(it),

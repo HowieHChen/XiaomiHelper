@@ -52,6 +52,12 @@ private val leftContainerOptions = listOf(
     DropDownOption(2, R.string.icon_tuner_left_icon_enabled),
 )
 
+private val privacyOptions = listOf(
+    DropDownOption(0, R.string.icon_tuner_other_hide_privacy_default),
+    DropDownOption(1, R.string.icon_tuner_other_hide_privacy_dot),
+    DropDownOption(2, R.string.icon_tuner_other_hide_privacy_hidden),
+)
+
 private val requiredCompoundIcons = setOf(
     Constants.IconSlots.LOCATION,
     Constants.IconSlots.ALARM_CLOCK,
@@ -342,10 +348,11 @@ private fun IconTunerPageContent(
                 title = stringResource(R.string.icon_tuner_other_second_space),
                 options = visibilityOptions
             )
-            SwitchPreference(
-                key = Preferences.SystemUI.StatusBar.IconTuner.HIDE_PRIVACY,
+            DropDownPreference(
+                key = Preferences.SystemUI.StatusBar.IconTuner.PRIVACY,
                 icon = ImageIcon(R.drawable.ic_stat_sys_privacy_notice),
                 title = stringResource(R.string.icon_tuner_other_hide_privacy),
+                options = privacyOptions
             )
         }
         itemPreferenceGroup(

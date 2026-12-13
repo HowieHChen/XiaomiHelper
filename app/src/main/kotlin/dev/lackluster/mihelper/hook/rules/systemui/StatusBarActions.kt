@@ -163,7 +163,7 @@ object StatusBarActions : ContextAwareHooker() {
             Context.RECEIVER_EXPORTED
         )
         registerStopCleanup {
-            context.unregisterReceiver(actionReceiver)
+            runCatching { context.unregisterReceiver(actionReceiver) }
         }
         val threadIntentFilter = IntentFilter()
         threadIntentFilter.addAction(ACTION_FLOATING_WINDOW)
@@ -176,7 +176,7 @@ object StatusBarActions : ContextAwareHooker() {
             Context.RECEIVER_EXPORTED
         )
         registerStopCleanup {
-            context.unregisterReceiver(threadReceiver)
+            runCatching { context.unregisterReceiver(threadReceiver) }
         }
         registered = true
     }

@@ -687,6 +687,9 @@
     <string name="icon_tuner_other_volume">Silent</string>
     <string name="icon_tuner_other_second_space">Second space</string>
     <string name="icon_tuner_other_hide_privacy">Hide privacy notice</string>
+    <string name="icon_tuner_other_hide_privacy_default" translatable="false">@string/icon_tuner_hide_selection_default</string>
+    <string name="icon_tuner_other_hide_privacy_dot">Dot only</string>
+    <string name="icon_tuner_other_hide_privacy_hidden" translatable="false">@string/icon_tuner_hide_selection_hidden</string>
     <string name="icon_tuner_position_reset_default">Reset to default</string>
     <string name="ui_title_icon_tuner_order" translatable="false">@string/page_status_bar_icon_order</string>
     <string name="icon_tuner_position_demo_mobile">Mobile network in demo mode</string>

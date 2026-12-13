@@ -22,119 +22,464 @@ package dev.lackluster.mihelper.hook.rules.systemui.statusbar
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.readonlyStateFlowFalse
-import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.readonlyStateFlowTrue
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzPair
+import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.MutableStateFlowCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.PairCompat
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.rules.systemui.compat.ReadonlyStateFlowCompat
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
-import dev.lackluster.mihelper.utils.Device
+import java.util.WeakHashMap
 
-object CellularIcon : StaticHooker() {
-    private val ignoreSysSettings by Preferences.SystemUI.StatusBar.IconTuner.IGNORE_SYS_SETTINGS.lazyGet()
+object CellularIcon : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
 
-    private val hideActivity by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_ACTIVITY.lazyGet()
-    private val hideType by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_TYPE.lazyGet()
-    private val hideVoWifi by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_VO_WIFI.lazyGet()
-    private val hideVolte by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_VOLTE.lazyGet()
-    private val hideVolteNoService by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_VOLTE_NO_SERVICE.lazyGet()
-    private val hideSpeechHD by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_SPEECH_HD.lazyGet()
+    private val hideActivity by lazy { MutableStateFlowCompat(false) }
+    private val hideType by lazy { MutableStateFlowCompat(false) }
+    private val hideVoWifi by lazy { MutableStateFlowCompat(false) }
+    private val hideVolte by lazy { MutableStateFlowCompat(false) }
+    private val hideVolteNoService by lazy { MutableStateFlowCompat(false) }
+    private val hideSpeechHD by lazy { MutableStateFlowCompat(false) }
+    private val ignoreSysSettings by lazy { MutableStateFlowCompat(false) }
+    private val hideRoamGlobal by lazy { MutableStateFlowCompat(false) }
+    private val hideLargeRoam by lazy { MutableStateFlowCompat(false) }
+    private val hideSmallRoam by lazy { MutableStateFlowCompat(false) }
 
-    private val hideRoamGlobal by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_ROAM_GLOBAL.lazyGet()
-    private val hideLargeRoam by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_LARGE_ROAM.lazyGet()
-    private val hideSmallRoam by Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_SMALL_ROAM.lazyGet()
+    private data class FlowsSnapshot(
+        val contextScope: Any?,
+        val inOutVisible: Pair<Any?, MutableStateFlowCompat<Boolean>>,
+        val mobileTypeVisible: Pair<Any?, MutableStateFlowCompat<Boolean>>,
+        val mobileTypeImageVisible: Pair<Any?, MutableStateFlowCompat<Boolean>>,
+        val vowifiVisible:Pair<Any?, MutableStateFlowCompat<Boolean>>,
+        val speechHd: Pair<Any?, MutableStateFlowCompat<Boolean>>,
+        val volteNoService: Pair<Any?, MutableStateFlowCompat<Boolean>>,
+        val volteVisibleGlobal: Pair<Any?, MutableStateFlowCompat<Any?>>,
+        val flowJobs: MutableList<Any?>,
+    )
+
+    private data class RoamFlowsSnapshot(
+        val contextScope: Any?,
+        val visibleR2Hd1: Any?,
+        val isRoaming: Any?,
+        val flowJobs: MutableList<Any?>,
+    ) {
+        var repMobileRoamVisible: MutableStateFlowCompat<Boolean>? = null
+        var repSmallRoamVisible: MutableStateFlowCompat<Boolean>? = null
+    }
+
+    private val clzMiuiCellularIconVM by "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MiuiCellularIconVM".lazyClassOrNull()
+
+    private val flowMap: WeakHashMap<Any, FlowsSnapshot> = WeakHashMap()
+    private val roamFlowMap: WeakHashMap<Any, RoamFlowsSnapshot> = WeakHashMap()
+
 
     override fun onInit() {
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_ACTIVITY.observe { hideActivity.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_TYPE.observe { hideType.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_VO_WIFI.observe { hideVoWifi.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_VOLTE.observe { hideVolte.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_VOLTE_NO_SERVICE.observe { hideVolteNoService.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_SPEECH_HD.observe { hideSpeechHD.setValue(it) }
+
+        Preferences.SystemUI.StatusBar.IconTuner.IGNORE_SYS_SETTINGS.observe { ignoreSysSettings.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_ROAM_GLOBAL.observe { hideRoamGlobal.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_LARGE_ROAM.observe { hideLargeRoam.setValue(it) }
+        Preferences.SystemUI.StatusBar.IconDetail.HIDE_CELLULAR_SMALL_ROAM.observe { hideSmallRoam.setValue(it) }
+
         updateSelfState(true)
     }
 
-    override fun onHook() {
-        "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MiuiCellularIconVM".toClassOrNull()?.apply {
-            if (
-                hideActivity || hideType || hideVoWifi || hideVolte || hideVolteNoService || hideSpeechHD
-            ) {
-                val inOutVisible = resolve().firstFieldOrNull {
-                    name = "inOutVisible"
-                }?.toTyped<Any>()
-                val mobileTypeVisible = resolve().firstFieldOrNull {
-                    name = "mobileTypeVisible"
-                }?.toTyped<Any>()
-                val mobileTypeImageVisible = resolve().firstFieldOrNull {
-                    name = "mobileTypeImageVisible"
-                }?.toTyped<Any>()
-                val vowifiVisible = resolve().firstFieldOrNull {
-                    name = "vowifiVisible"
-                }?.toTyped<Any>()
-                val speechHd = resolve().firstFieldOrNull {
-                    name = "speechHd"
-                }?.toTyped<Any>()
-                val volteNoService = resolve().firstFieldOrNull {
-                    name = "volteNoService"
-                }?.toTyped<Any>()
-                val volteVisibleGlobal = resolve().firstFieldOrNull {
-                    name = "volteVisibleGlobal"
-                }?.toTyped<Any>()
-                resolve().firstConstructor().hook {
-                    val ori = proceed()
-                    if (hideActivity) {
-                        inOutVisible?.set(thisObject, readonlyStateFlowFalse)
-                    }
-                    if (hideType) {
-                        mobileTypeVisible?.set(thisObject, readonlyStateFlowFalse)
-                        mobileTypeImageVisible?.set(thisObject, readonlyStateFlowFalse)
-                    }
-                    if (hideVoWifi) {
-                        vowifiVisible?.set(thisObject, readonlyStateFlowFalse)
-                    }
-                    if (hideVolte) {
-                        if (Device.isInternationalBuild) {
-                            volteVisibleGlobal?.set(
-                                thisObject,
-                                MutableStateFlowCompat(PairCompat.create(obj1 = false, obj2 = false)).toReadonlyStateFlow()
-                            )
-                        } else {
-                            volteVisibleGlobal?.set(thisObject, readonlyStateFlowFalse)
-                        }
-                    }
-                    if (hideVolteNoService) {
-                        volteNoService?.set(thisObject, readonlyStateFlowFalse)
-                    }
-                    if (hideSpeechHD) {
-                        speechHd?.set(thisObject, readonlyStateFlowFalse)
-                    }
-                    result(ori)
+    override fun onStart() {
+        val token = captureActivation()
+
+        synchronized(this) {
+            if (flowMap.isNotEmpty()) {
+                flowMap.forEach { (_, snapshot) ->
+                    initFlows(snapshot.contextScope, snapshot)
                 }
             }
-            if (!hideRoamGlobal && hideLargeRoam) {
-                resolve().firstMethodOrNull {
-                    name = "getMobileRoamVisible"
-                }?.hook {
-                    result(readonlyStateFlowFalse)
-                }
-            }
-            if (!hideRoamGlobal && hideSmallRoam) {
-                resolve().firstMethodOrNull {
-                    name = "getSmallRoamVisible"
-                }?.hook {
-                    result(readonlyStateFlowFalse)
+            if (roamFlowMap.isNotEmpty()) {
+                roamFlowMap.forEach { (_, snapshot) ->
+                    val proxyMobileRoamVisible = snapshot.repMobileRoamVisible
+                    if (proxyMobileRoamVisible != null) {
+                        FlowCompat.combineFlows(
+                            snapshot.contextScope,
+                            ReadonlyStateFlowCompat<Any?>().of(snapshot.visibleR2Hd1), null,
+                            ReadonlyStateFlowCompat<Boolean>().of(snapshot.isRoaming), false,
+                            hideRoamGlobal, false,
+                            hideLargeRoam, false,
+                            proxyMobileRoamVisible
+                        ) { visibility, roaming, hideGlobal, hideLarge ->
+                            !hideGlobal && !hideLarge && roaming && visibility?.let { it1 -> PairCompat.getSecond(it1) } == true
+                        }.let { it1 -> snapshot.flowJobs.addAll(it1) }
+                    }
+                    val proxySmallRoamVisible = snapshot.repSmallRoamVisible
+                    if (proxySmallRoamVisible != null) {
+                        FlowCompat.combineFlows(
+                            snapshot.contextScope,
+                            ReadonlyStateFlowCompat<Any?>().of(snapshot.visibleR2Hd1), null,
+                            ReadonlyStateFlowCompat<Boolean>().of(snapshot.isRoaming), false,
+                            hideRoamGlobal, false,
+                            hideSmallRoam, false,
+                            proxySmallRoamVisible
+                        ) { visibility, roaming, hideGlobal, hideSmall ->
+                            !hideGlobal && !hideSmall && roaming && visibility?.let { it1 -> PairCompat.getFirst(it1) } == true
+                        }.let { it1 -> snapshot.flowJobs.addAll(it1) }
+                    }
                 }
             }
         }
-        if (hideRoamGlobal || ignoreSysSettings) {
-            "com.android.systemui.statusbar.policy.StatusBarIconObserver".toClassOrNull()?.apply {
-                val roamSettingBlock = resolve().firstFieldOrNull {
-                    name = "roamSettingBlock"
-                }?.toTyped<Any>()
-                resolve().firstConstructor().hook {
-                    val ori = proceed()
-                    roamSettingBlock?.set(
-                        thisObject,
-                        if (hideRoamGlobal) readonlyStateFlowTrue else readonlyStateFlowFalse
+        val scope = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "scope"
+        }?.toTyped<Any>()
+        val inOutVisible = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "inOutVisible"
+        }?.toTyped<Any>()
+        val mobileTypeVisible = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "mobileTypeVisible"
+        }?.toTyped<Any>()
+        val mobileTypeImageVisible = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "mobileTypeImageVisible"
+        }?.toTyped<Any>()
+        val vowifiVisible = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "vowifiVisible"
+        }?.toTyped<Any>()
+        val speechHd = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "speechHd"
+        }?.toTyped<Any>()
+        val volteNoService = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "volteNoService"
+        }?.toTyped<Any>()
+        val volteVisibleGlobal = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "volteVisibleGlobal"
+        }?.toTyped<Any>()
+        $$$"com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MiuiMobileIconVMImpl$$ExternalSyntheticLambda0".toClassOrNull()?.apply {
+            resolve().firstMethodOrNull {
+                name = "invoke"
+            }?.hook {
+                val ori = proceed()
+                val scope = ori?.let { scope?.get(it) }
+                if (clzMiuiCellularIconVM?.isInstance(ori) == true && scope != null) {
+                    val oriInOutVisible = inOutVisible?.get(ori)
+                    val oriMobileTypeVisible = mobileTypeVisible?.get(ori)
+                    val oriMobileTypeImageVisible = mobileTypeImageVisible?.get(ori)
+                    val oriVowifiVisible = vowifiVisible?.get(ori)
+                    val oriVolteVisibleGlobal = volteVisibleGlobal?.get(ori)
+                    val oriVolteNoService = volteNoService?.get(ori)
+                    val oriSpeechHd = speechHd?.get(ori)
+
+                    val flowJobs = mutableListOf<Any?>()
+
+                    val repInOutVisible = MutableStateFlowCompat(false)
+                    val repMobileTypeVisible = MutableStateFlowCompat(false)
+                    val repMobileTypeImageVisible = MutableStateFlowCompat(false)
+                    val repVowifiVisible = MutableStateFlowCompat(false)
+                    val repVolteVisibleGlobal = MutableStateFlowCompat<Any?>(
+                        PairCompat.create(obj1 = false, obj2 = false)
                     )
+                    val repVolteNoService = MutableStateFlowCompat(false)
+                    val repSpeechHd = MutableStateFlowCompat(false)
+
+                    synchronized(this@CellularIcon) {
+                        if (!isCurrentActivation(token)) return@hook result(ori)
+
+                        inOutVisible?.set(ori, repInOutVisible.toReadonlyStateFlow())
+                        mobileTypeVisible?.set(ori, repMobileTypeVisible.toReadonlyStateFlow())
+                        mobileTypeImageVisible?.set(ori, repMobileTypeImageVisible.toReadonlyStateFlow())
+                        vowifiVisible?.set(ori, repVowifiVisible.toReadonlyStateFlow())
+                        volteVisibleGlobal?.set(ori, repVolteVisibleGlobal.toReadonlyStateFlow())
+                        volteNoService?.set(ori, repVolteNoService.toReadonlyStateFlow())
+                        speechHd?.set(ori, repSpeechHd.toReadonlyStateFlow())
+
+                        val snapshot = FlowsSnapshot(
+                            contextScope = scope,
+                            inOutVisible = oriInOutVisible to repInOutVisible,
+                            mobileTypeVisible = oriMobileTypeVisible to repMobileTypeVisible,
+                            mobileTypeImageVisible = oriMobileTypeImageVisible to repMobileTypeImageVisible,
+                            vowifiVisible = oriVowifiVisible to repVowifiVisible,
+                            volteVisibleGlobal = oriVolteVisibleGlobal to repVolteVisibleGlobal,
+                            volteNoService = oriVolteNoService to repVolteNoService,
+                            speechHd = oriSpeechHd to repSpeechHd,
+                            flowJobs = flowJobs
+                        )
+                        initFlows(scope, snapshot)
+
+                        flowMap[ori] = snapshot
+                    }
+                }
+                result(ori)
+            }
+        }
+        val visibleR2Hd1 = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "visibleR2Hd1"
+        }?.toTyped<Any>()
+        val isRoaming = clzMiuiCellularIconVM?.resolve()?.firstFieldOrNull {
+            name = "isRoaming"
+        }?.toTyped<Any>()
+        clzMiuiCellularIconVM?.apply {
+            resolve().firstMethodOrNull {
+                name = "getMobileRoamVisible"
+            }?.hook {
+                val ori = proceed()
+                val scope = scope?.get(thisObject)
+                if (scope != null) {
+                    synchronized(this@CellularIcon) {
+                        if (!isCurrentActivation(token)) return@hook result(ori)
+
+                        val snapshot = roamFlowMap.getOrPut(thisObject) {
+                            val oriVisibleR2Hd1 = visibleR2Hd1?.get(thisObject)
+                            val oriIsRoaming = isRoaming?.get(thisObject)
+                            RoamFlowsSnapshot(
+                                contextScope = scope,
+                                visibleR2Hd1 = oriVisibleR2Hd1,
+                                isRoaming = oriIsRoaming,
+                                flowJobs = mutableListOf()
+                            )
+                        }
+                        val proxy = snapshot.repMobileRoamVisible
+                        if (proxy != null) {
+                            return@hook result(proxy.toMutableStateFlow())
+                        }
+                        val repMobileRoamVisible = MutableStateFlowCompat(false)
+                        FlowCompat.combineFlows(
+                            snapshot.contextScope,
+                            ReadonlyStateFlowCompat<Any?>().of(snapshot.visibleR2Hd1), null,
+                            ReadonlyStateFlowCompat<Boolean>().of(snapshot.isRoaming), false,
+                            hideRoamGlobal, false,
+                            hideLargeRoam, false,
+                            repMobileRoamVisible
+                        ) { visibility, roaming, hideGlobal, hideLarge ->
+                            !hideGlobal && !hideLarge && roaming && visibility?.let { PairCompat.getSecond(it) } == true
+                        }.let { snapshot.flowJobs.addAll(it) }
+                        snapshot.repMobileRoamVisible = repMobileRoamVisible
+                        result(repMobileRoamVisible.toMutableStateFlow())
+                    }
+                } else {
+                    result(ori)
+                }
+            }
+            resolve().firstMethodOrNull {
+                name = "getSmallRoamVisible"
+            }?.hook {
+                val ori = proceed()
+                val scope = scope?.get(thisObject)
+                if (scope != null) {
+                    synchronized(this@CellularIcon) {
+                        if (!isCurrentActivation(token)) return@hook result(ori)
+
+                        val snapshot = roamFlowMap.getOrPut(thisObject) {
+                            val oriVisibleR2Hd1 = visibleR2Hd1?.get(thisObject)
+                            val oriIsRoaming = isRoaming?.get(thisObject)
+                            RoamFlowsSnapshot(
+                                contextScope = scope,
+                                visibleR2Hd1 = oriVisibleR2Hd1,
+                                isRoaming = oriIsRoaming,
+                                flowJobs = mutableListOf()
+                            )
+                        }
+                        val proxy = snapshot.repSmallRoamVisible
+                        if (proxy != null) {
+                            return@hook result(proxy.toMutableStateFlow())
+                        }
+                        val repSmallRoamVisible = MutableStateFlowCompat(false)
+                        FlowCompat.combineFlows(
+                            snapshot.contextScope,
+                            ReadonlyStateFlowCompat<Any?>().of(snapshot.visibleR2Hd1), null,
+                            ReadonlyStateFlowCompat<Boolean>().of(snapshot.isRoaming), false,
+                            hideRoamGlobal, false,
+                            hideSmallRoam, false,
+                            repSmallRoamVisible
+                        ) { visibility, roaming, hideGlobal, hideSmall ->
+                            !hideGlobal && !hideSmall && roaming && visibility?.let { PairCompat.getFirst(it) } == true
+                        }.let { snapshot.flowJobs.addAll(it) }
+                        snapshot.repSmallRoamVisible = repSmallRoamVisible
+                        result(repSmallRoamVisible.toMutableStateFlow())
+                    }
+                } else {
                     result(ori)
                 }
             }
         }
     }
+
+    override fun onStop() {
+        synchronized(this) {
+            flowMap.flatMap { it.value.flowJobs }.forEach { FlowCompat.cancelJob(it) }
+            flowMap.clear()
+            roamFlowMap.flatMap { it.value.flowJobs }.forEach { FlowCompat.cancelJob(it) }
+            roamFlowMap.clear()
+        }
+    }
+
+    override fun onSaveReloadState(): Any {
+        return synchronized(this) {
+            HashMap<String, List<*>>().apply {
+                put(
+                    KEY_FLOW_MAP,
+                    flowMap.map {
+                        HashMap<String, Any?>().apply {
+                            put(KEY_VM, it.key)
+                            put(KEY_CONTEXT_SCOPE, it.value.contextScope)
+                            put(KEY_IN_OUT_VISIBLE, listOf(it.value.inOutVisible.first, it.value.inOutVisible.second.real))
+                            put(KEY_MOBILE_TYPE_VISIBLE, listOf(it.value.mobileTypeVisible.first, it.value.mobileTypeVisible.second.real))
+                            put(KEY_MOBILE_TYPE_IMAGE_VISIBLE, listOf(it.value.mobileTypeImageVisible.first, it.value.mobileTypeImageVisible.second.real))
+                            put(KEY_VO_WIFI_VISIBLE,listOf( it.value.vowifiVisible.first, it.value.vowifiVisible.second.real))
+                            put(KEY_SPEECH_HD, listOf(it.value.speechHd.first, it.value.speechHd.second.real))
+                            put(KEY_VOLTE_NO_SERVICE, listOf(it.value.volteNoService.first, it.value.volteNoService.second.real))
+                            put(KEY_VOLTE_VISIBLE_GLOBAL, listOf(it.value.volteVisibleGlobal.first, it.value.volteVisibleGlobal.second.real))
+                        }
+                    }
+                )
+                put(
+                    KEY_ROAM_FLOW_MAP,
+                    roamFlowMap.map {
+                        HashMap<String, Any?>().apply {
+                            put(KEY_VM, it.key)
+                            put(KEY_CONTEXT_SCOPE, it.value.contextScope)
+                            put(KEY_VISIBLE_R2HD1, it.value.visibleR2Hd1)
+                            put(KEY_IS_ROAMING, it.value.isRoaming)
+                            put(KEY_PROXY_MOBILE_ROAM_VISIBLE, it.value.repMobileRoamVisible?.real)
+                            put(KEY_PROXY_SMALL_ROAM_VISIBLE, it.value.repSmallRoamVisible?.real)
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    override fun onRestoreReloadState(state: Any?) {
+        if (state !is HashMap<*, *>) return
+        val flowList = (state[KEY_FLOW_MAP] as? List<*>)?.filterIsInstance<HashMap<*, *>>()
+        flowList?.forEach {
+            val vm = it[KEY_VM]
+            val scope = it[KEY_CONTEXT_SCOPE]
+            val inOutVisible = (it[KEY_IN_OUT_VISIBLE] as? List<*>)?.takeIf { it1 -> it1.size == 2 }
+            val mobileTypeVisible = (it[KEY_MOBILE_TYPE_VISIBLE] as? List<*>)?.takeIf { it1 -> it1.size == 2 }
+            val mobileTypeImageVisible = (it[KEY_MOBILE_TYPE_IMAGE_VISIBLE] as? List<*>)?.takeIf { it1 -> it1.size == 2 }
+            val vowifiVisible = (it[KEY_VO_WIFI_VISIBLE] as? List<*>)?.takeIf { it1 -> it1.size == 2 }
+            val speechHd = (it[KEY_SPEECH_HD] as? List<*>)?.takeIf { it1 -> it1.size == 2 }
+            val volteNoService = (it[KEY_VOLTE_NO_SERVICE] as? List<*>)?.takeIf { it1 -> it1.size == 2 }
+            val volteVisibleGlobal = (it[KEY_VOLTE_VISIBLE_GLOBAL] as? List<*>)?.takeIf { it1 -> it1.size == 2 }
+            it.clear()
+            if (
+                vm != null && clzMiuiCellularIconVM?.isInstance(vm) == true &&
+                inOutVisible != null && mobileTypeVisible != null && mobileTypeImageVisible != null &&
+                vowifiVisible != null && speechHd != null && volteNoService != null && volteVisibleGlobal != null
+            ) {
+                val snapshot = FlowsSnapshot(
+                    contextScope = scope,
+                    inOutVisible = inOutVisible[0] to MutableStateFlowCompat<Boolean>().of(inOutVisible[1]),
+                    mobileTypeVisible = mobileTypeVisible[0] to MutableStateFlowCompat<Boolean>().of(mobileTypeVisible[1]),
+                    mobileTypeImageVisible = mobileTypeImageVisible[0] to MutableStateFlowCompat<Boolean>().of(mobileTypeImageVisible[1]),
+                    vowifiVisible = vowifiVisible[0] to MutableStateFlowCompat<Boolean>().of(vowifiVisible[1]),
+                    speechHd = speechHd[0] to MutableStateFlowCompat<Boolean>().of(speechHd[1]),
+                    volteNoService = volteNoService[0] to MutableStateFlowCompat<Boolean>().of(volteNoService[1]),
+                    volteVisibleGlobal = volteVisibleGlobal[0] to MutableStateFlowCompat<Any?>().of(volteVisibleGlobal[1]),
+                    flowJobs = mutableListOf()
+                )
+                synchronized(this) {
+                    flowMap[vm] = snapshot
+                }
+            }
+        }
+        val roamFlowList = (state[KEY_ROAM_FLOW_MAP] as? List<*>)?.filterIsInstance<HashMap<*, *>>()
+        roamFlowList?.forEach {
+            val vm = it[KEY_VM]
+            val scope = it[KEY_CONTEXT_SCOPE]
+            val visibleR2Hd1 = it[KEY_VISIBLE_R2HD1]
+            val isRoaming = it[KEY_IS_ROAMING]
+            val proxyMobileRoamVisible = it[KEY_PROXY_MOBILE_ROAM_VISIBLE]
+            val proxySmallRoamVisible = it[KEY_PROXY_SMALL_ROAM_VISIBLE]
+            it.clear()
+            if (vm != null && scope != null && visibleR2Hd1 != null && isRoaming != null) {
+                val snapshot = RoamFlowsSnapshot(
+                    contextScope = scope,
+                    visibleR2Hd1 = visibleR2Hd1,
+                    isRoaming = isRoaming,
+                    flowJobs = mutableListOf()
+                )
+                snapshot.repMobileRoamVisible = proxyMobileRoamVisible?.let { it1 -> MutableStateFlowCompat<Boolean>().of(it1) }
+                snapshot.repSmallRoamVisible = proxySmallRoamVisible?.let { it1 -> MutableStateFlowCompat<Boolean>().of(it1) }
+                synchronized(this) {
+                    roamFlowMap[vm] = snapshot
+                }
+            }
+        }
+        state.clear()
+    }
+
+    private fun initFlows(scope: Any?, snapshot: FlowsSnapshot) {
+        val flowJobs = snapshot.flowJobs
+        FlowCompat.combineFlows(
+            scope,
+            ReadonlyStateFlowCompat<Boolean>().of(snapshot.inOutVisible.first), false,
+            hideActivity, false,
+            snapshot.inOutVisible.second
+        ) { ori, pref -> !pref && ori }.let { flowJobs.addAll(it) }
+        FlowCompat.combineFlows(
+            scope,
+            ReadonlyStateFlowCompat<Boolean>().of(snapshot.mobileTypeVisible.first), false,
+            hideType, false,
+            snapshot.mobileTypeVisible.second
+        ) { ori, pref -> !pref && ori }.let { flowJobs.addAll(it) }
+        FlowCompat.combineFlows(
+            scope,
+            ReadonlyStateFlowCompat<Boolean>().of(snapshot.mobileTypeImageVisible.first), false,
+            hideType, false,
+            snapshot.mobileTypeImageVisible.second
+        ) { ori, pref -> !pref && ori }.let { flowJobs.addAll(it) }
+        FlowCompat.combineFlows(
+            scope,
+            ReadonlyStateFlowCompat<Boolean>().of(snapshot.vowifiVisible.first), false,
+            hideVoWifi, false,
+            snapshot.vowifiVisible.second
+        ) { ori, pref -> !pref && ori }.let { flowJobs.addAll(it) }
+        FlowCompat.combineFlows(
+            scope,
+            ReadonlyStateFlowCompat<Any?>().of(snapshot.volteVisibleGlobal.first), null,
+            hideVolte, false,
+            snapshot.volteVisibleGlobal.second
+        ) { ori, pref ->
+            if (ori != null && clzPair.isInstance(ori)) {
+                PairCompat.create(
+                    obj1 = !pref && PairCompat.getFirst(ori) == true,
+                    obj2 = !pref && PairCompat.getSecond(ori) == true,
+                )
+            } else {
+                ori
+            }
+        }.let { flowJobs.addAll(it) }
+        FlowCompat.combineFlows(
+            scope,
+            ReadonlyStateFlowCompat<Boolean>().of(snapshot.volteNoService.first), false,
+            hideVolteNoService, false,
+            snapshot.volteNoService.second
+        ) { ori, pref -> !pref && ori }.let { flowJobs.addAll(it) }
+        FlowCompat.combineFlows(
+            scope,
+            ReadonlyStateFlowCompat<Boolean>().of(snapshot.speechHd.first), false,
+            hideSpeechHD, false,
+            snapshot.speechHd.second
+        ) { ori, pref -> !pref && ori }.let { flowJobs.addAll(it) }
+    }
+
+    private const val KEY_FLOW_MAP = "KEY_FLOW_MAP"
+    private const val KEY_VM = "KEY_VM"
+    private const val KEY_CONTEXT_SCOPE = "KEY_CONTEXT_SCOPE"
+
+    private const val KEY_IN_OUT_VISIBLE = "KEY_IN_OUT_VISIBLE"
+    private const val KEY_MOBILE_TYPE_VISIBLE = "KEY_MOBILE_TYPE_VISIBLE"
+    private const val KEY_MOBILE_TYPE_IMAGE_VISIBLE = "KEY_MOBILE_TYPE_IMAGE_VISIBLE"
+    private const val KEY_VO_WIFI_VISIBLE = "KEY_VO_WIFI_VISIBLE"
+    private const val KEY_SPEECH_HD = "KEY_SPEECH_HD"
+    private const val KEY_VOLTE_NO_SERVICE = "KEY_VOLTE_NO_SERVICE"
+    private const val KEY_VOLTE_VISIBLE_GLOBAL = "KEY_VOLTE_VISIBLE_GLOBAL"
+
+    private const val KEY_ROAM_FLOW_MAP = "KEY_ROAM_FLOW_MAP"
+    private const val KEY_VISIBLE_R2HD1 = "KEY_VISIBLE_R2HD1"
+    private const val KEY_IS_ROAMING = "KEY_IS_ROAMING"
+    private const val KEY_PROXY_MOBILE_ROAM_VISIBLE = "KEY_PROXY_MOBILE_ROAM_VISIBLE"
+    private const val KEY_PROXY_SMALL_ROAM_VISIBLE = "KEY_PROXY_SMALL_ROAM_VISIBLE"
 }

@@ -22,19 +22,28 @@ package dev.lackluster.mihelper.hook.rules.systemui.lockscreen
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiKeyguardStatusBarView
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object ForceColorScheme : StaticHooker() {
-    private val forceColorScheme by Preferences.SystemUI.LockScreen.FORCE_COLOR_STATUS_BAR.lazyGet()
+object ForceColorScheme : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
+
+    @Volatile
+    private var forceColorScheme = 0
 
     override fun onInit() {
-        updateSelfState(forceColorScheme != 0)
+        registerDisposeCleanup(
+            Preferences.SystemUI.LockScreen.FORCE_COLOR_STATUS_BAR.observe {
+                forceColorScheme = it
+                updateSelfState(forceColorScheme != 0)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         clzMiuiKeyguardStatusBarView?.apply {
             val fldLightLockScreenWallpaper = resolve().firstFieldOrNull {
                 name = "mLightLockScreenWallpaper"

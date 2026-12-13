@@ -20,27 +20,35 @@
 
 package dev.lackluster.mihelper.hook.rules.systemui.lockscreen
 
+import android.view.View
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiKeyguardStatusBarView
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
+import dev.lackluster.mihelper.hook.utils.toTyped
 
-object StatusBarClockContainer : StaticHooker() {
+object LeftSideContainer : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     override fun onInit() {
-        updateSelfState(Preferences.SystemUI.LockScreen.KEEP_START_CONTAINER.get())
+        registerDisposeCleanup(
+            Preferences.SystemUI.LockScreen.KEEP_START_CONTAINER.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         clzMiuiKeyguardStatusBarView?.apply {
-            resolve().optional().firstMethodOrNull {
-                name = "animateClockContainer"
-            }?.hook {
-                result(null)
-            }
+            val fldKeyguardLeftSide = resolve().firstFieldOrNull {
+                name = "mKeyguardLeftSide"
+            }?.toTyped<View>()
             resolve().optional().firstMethodOrNull {
                 name = "animateKeyguardLeftSideContainer"
             }?.hook {
+                fldKeyguardLeftSide?.get(thisObject)?.visibility = View.VISIBLE
                 result(null)
             }
         }

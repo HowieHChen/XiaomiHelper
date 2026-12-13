@@ -33,6 +33,7 @@ object ResourcesUtils : ContextAwareHooker() {
     // Status bar clock
     var clock = 0 // Time (status bar)
     var pad_clock = 0 // Date (status bar, pad)
+    var keyguard_clock = 0 // Time (keyguard)
     var big_time = 0 // Time (notification shade)
     var date_time = 0 // Date (notification shade)
     var normal_control_center_date_view = 0 // Date (control center)
@@ -45,6 +46,7 @@ object ResourcesUtils : ContextAwareHooker() {
     var fmt_time_12hour_minute = 0
     var fmt_time_24hour_minute_second = 0
     var fmt_time_24hour_minute = 0
+    var status_bar_clock_time_format_24 = 0
     var status_bar_clock_date_time_format = 0
     var status_bar_clock_date_time_format_12 = 0
     var status_bar_clock_margin_new = 0
@@ -105,6 +107,7 @@ object ResourcesUtils : ContextAwareHooker() {
     override fun ContextScope.onReady() {
         clock = "clock".toId()
         pad_clock = "pad_clock".toId()
+        keyguard_clock = "keyguard_clock".toId()
         big_time = "big_time".toId()
         date_time = "date_time".toId()
         normal_control_center_date_view = "normal_control_center_date_view".toId()
@@ -117,6 +120,7 @@ object ResourcesUtils : ContextAwareHooker() {
         fmt_time_12hour_minute = "fmt_time_12hour_minute".toStringId()
         fmt_time_24hour_minute_second = "fmt_time_24hour_minute_second".toStringId()
         fmt_time_24hour_minute = "fmt_time_24hour_minute".toStringId()
+        status_bar_clock_time_format_24 = "status_bar_clock_time_format_24".toStringId()
         status_bar_clock_date_time_format = "status_bar_clock_date_time_format".toStringId()
         status_bar_clock_date_time_format_12 = "status_bar_clock_date_time_format_12".toStringId()
         status_bar_clock_margin_new = "status_bar_clock_margin_new".toDimenId()

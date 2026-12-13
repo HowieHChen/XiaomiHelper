@@ -27,7 +27,7 @@ import dev.lackluster.mihelper.data.Constants.REMOTE_FILE_STATUS_BAR_FONT
 import dev.lackluster.mihelper.data.Constants.VARIABLE_FONT_DEFAULT_PATH
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.e
 import dev.lackluster.mihelper.utils.SystemProperties
 import java.lang.reflect.Field
@@ -52,6 +52,7 @@ object CommonClassUtils : BaseHooker() {
     val clzPair by "kotlin.Pair".lazyClass()
     val clzTriple by "kotlin.Triple".lazyClass()
     val clzJob by "kotlinx.coroutines.Job".lazyClassOrNull()
+    val clzDisposableHandle by "kotlinx.coroutines.DisposableHandle".lazyClassOrNull()
 
     val clzMiuiMediaViewControllerImpl by "com.android.systemui.statusbar.notification.mediacontrol.MiuiMediaViewControllerImpl".lazyClassOrNull()
     val clzMiuiMediaViewHolder by "com.android.systemui.statusbar.notification.mediacontrol.MiuiMediaViewHolder".lazyClassOrNull()
@@ -69,13 +70,14 @@ object CommonClassUtils : BaseHooker() {
         MutableStateFlowCompat(0).toReadonlyStateFlow()
     }
 
-    private val prefFontPath by Preferences.SystemUI.StatusBar.Font.FONT_PATH_ORIGINAL.lazyGet()
+    @Volatile
+    private var prefFontPath = Preferences.SystemUI.StatusBar.Font.FONT_PATH_ORIGINAL.default
     private val defFontPath by lazy {
         SystemProperties.get("ro.miui.ui.font.mi_font_path", VARIABLE_FONT_DEFAULT_PATH)
     }
 
     val typefaceCache by lazy {
-        ConcurrentHashMap<Int, Typeface>()
+        ConcurrentHashMap<Pair<String, Int>, Typeface>()
     }
 
     private val ncMediaVHFieldCache by lazy {
@@ -109,13 +111,20 @@ object CommonClassUtils : BaseHooker() {
         clzMiuiMediaNotificationControllerImpl
         clzMiuiIslandMediaViewBinderImpl
         clzMiuiIslandMediaViewHolder
+
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.Font.FONT_PATH_ORIGINAL.observe {
+                prefFontPath = it
+            }
+        )
     }
 
     fun getTypeface(weight: Int): Typeface {
-        return typefaceCache.getOrPut(weight) {
+        val fontFilePath = prefFontPath
+        return typefaceCache.getOrPut(Pair(fontFilePath, weight)) {
             var typeface: Typeface? = null
 
-            if (prefFontPath.isNotBlank() && prefFontPath != defFontPath) {
+            if (fontFilePath.isNotBlank() && fontFilePath != defFontPath) {
                 runCatching {
                     module.openRemoteFile(REMOTE_FILE_STATUS_BAR_FONT).use { pfd ->
                         typeface = Typeface.Builder(pfd.fileDescriptor)

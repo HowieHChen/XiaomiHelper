@@ -20,16 +20,18 @@
 
 package dev.lackluster.mihelper.hook.rules.systemui.compat
 
+import android.view.View
+import androidx.annotation.MainThread
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
 import com.highcapable.kavaref.condition.type.VagueType
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzCoroutineScope
+import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzDisposableHandle
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzEmptyCoroutineContext
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzJavaAdapterKt
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzJob
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMainDispatcherLoader
 import java.util.function.Consumer
-import kotlin.getValue
 
 object FlowCompat {
     private val metCollectFlow by lazy {
@@ -62,6 +64,36 @@ object FlowCompat {
             modifiers(Modifiers.STATIC)
         }
     }
+    private val metViewCollectFlow by lazy {
+        clzJavaAdapterKt?.resolve()?.optional(true)?.firstMethodOrNull {
+            name = "collectFlow"
+            parameters(
+                "android.view.View",
+                "kotlinx.coroutines.flow.StateFlow",
+                "java.util.function.Consumer",
+                "kotlin.coroutines.CoroutineContext",
+            )
+            modifiers(Modifiers.STATIC)
+        } ?: clzJavaAdapterKt?.resolve()?.optional(true)?.firstMethodOrNull {
+            name = "collectFlow"
+            parameters(
+                "android.view.View",
+                "kotlinx.coroutines.flow.Flow",
+                "java.util.function.Consumer",
+                "kotlin.coroutines.CoroutineContext",
+            )
+            modifiers(Modifiers.STATIC)
+        } ?: clzJavaAdapterKt?.resolve()?.firstMethodOrNull {
+            name = "collectFlow"
+            parameters(
+                "android.view.View",
+                VagueType,
+                "java.util.function.Consumer",
+                "kotlin.coroutines.CoroutineContext",
+            )
+            modifiers(Modifiers.STATIC)
+        }
+    }
     private val metGetCoroutineContext by lazy {
         clzCoroutineScope?.resolve()?.firstMethodOrNull {
             name = "getCoroutineContext"
@@ -73,13 +105,18 @@ object FlowCompat {
             parameterCount = 1
         }
     }
+    private val metDispose by lazy {
+        clzDisposableHandle?.resolve()?.firstMethodOrNull {
+            name = "dispose"
+        }
+    }
     private val EmptyCoroutineContext by lazy {
         clzEmptyCoroutineContext?.resolve()?.firstField {
             name = "INSTANCE"
             modifiers(Modifiers.STATIC)
         }?.get()
     }
-    private val MainDispatcher by lazy {
+    val MainDispatcher by lazy {
         clzMainDispatcherLoader?.resolve()?.firstField {
             name = "dispatcher"
             modifiers(Modifiers.STATIC)
@@ -89,6 +126,13 @@ object FlowCompat {
     fun cancelJob(job: Any?) {
         job?.let {
             metJobCancel?.copy()?.of(it)?.invoke(null)
+        }
+    }
+
+    @MainThread
+    fun dispose(disposableHandle: Any?) {
+        disposableHandle?.let {
+            metDispose?.copy()?.of(it)?.invoke()
         }
     }
 
@@ -275,6 +319,23 @@ object FlowCompat {
             null
         } else {
             metCollectFlow?.copy()?.invoke(scope, collectContext, stateFlow.real, consumer)
+        }
+    }
+
+    @MainThread
+    fun <T> View.collectFlow(stateFlow: IStateFlowCompat<T>, consumer: Consumer<T>): Any? =
+        viewCollectFlow(this, null, stateFlow, consumer)
+
+    @MainThread
+    fun <T> View.collectFlow(stateFlow: IStateFlowCompat<T>, collectContext: Any?, consumer: Consumer<T>): Any? =
+        viewCollectFlow(this, collectContext, stateFlow, consumer)
+
+    @MainThread
+    fun <T> viewCollectFlow(view: View, collectContext: Any?, stateFlow: IStateFlowCompat<T>, consumer: Consumer<T>): Any? {
+        return if (stateFlow.real == null) {
+            null
+        } else {
+            metViewCollectFlow?.copy()?.invoke(view, stateFlow.real, consumer, collectContext)
         }
     }
 }

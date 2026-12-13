@@ -40,6 +40,8 @@ object PluginFactory : BaseHooker() {
     private const val CLASS_NAME_FOCUS_NOTIFICATION = "miui.systemui.notification.FocusNotificationPluginImpl"
     private const val CLASS_NAME_CONTROL_CENTER = "miui.systemui.controlcenter.MiuiControlCenter"
 
+    private val pluginLoaders = mutableMapOf<String, ClassLoader>()
+
     override fun onInit() {
         $$"com.android.systemui.shared.plugins.PluginInstance$PluginFactory".toClassOrNull()?.apply {
             val fldComponentName = resolve().firstFieldOrNull {
@@ -54,25 +56,47 @@ object PluginFactory : BaseHooker() {
                 val componentName = fldComponentName?.get(thisObject)
                 if (componentName?.packageName == PACKAGE_NAME_PLUGIN) {
                     d { "createPluginContext ${componentName.className}" }
-                    when (componentName.className) {
-                        CLASS_NAME_FOCUS_NOTIFICATION -> {
-                            listOf(
-                                IslandWhitelist,
-                            ).forEach { hooker ->
-                                attach(hooker, classLoader)
-                            }
-                        }
-                        CLASS_NAME_CONTROL_CENTER -> {
-                            listOf(
-                                HideEditButton,
-                            ).forEach { hooker ->
-                                attach(hooker, classLoader)
-                            }
-                        }
-                    }
+                    attachPlugin(componentName.className, classLoader)
                 }
                 result(ori)
             }
+        }
+    }
+
+    override fun onSaveReloadState(): Any = synchronized(session.lock) {
+        HashMap(pluginLoaders)
+    }
+
+    override fun onRestoreReloadState(state: Any?) {
+        (state as? HashMap<*, *>)?.apply {
+            forEach { (component, loader) ->
+                if (component is String && loader is ClassLoader) {
+                    attachPlugin(component, loader)
+                }
+            }
+            clear()
+        }
+    }
+
+    override fun onDispose() {
+        synchronized(session.lock) {
+            pluginLoaders.clear()
+        }
+    }
+
+    private fun attachPlugin(component: String, loader: ClassLoader) {
+        synchronized(session.lock) {
+            if (!isActive) return
+
+            when (component) {
+                CLASS_NAME_FOCUS_NOTIFICATION -> {
+                    attach(IslandMediaWhitelist, loader)
+                    attach(IslandNotificationWhitelist, loader)
+                }
+                CLASS_NAME_CONTROL_CENTER -> attach(HideEditButton, loader)
+                else -> return
+            }
+            pluginLoaders[component] = loader
         }
     }
 }

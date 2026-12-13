@@ -22,18 +22,34 @@ package dev.lackluster.mihelper.hook.rules.systemui.notif
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
+import io.github.libxposed.api.XposedInterface
 
-object ExpandNotification : StaticHooker() {
-    private val autoExpand by Preferences.SystemUI.NotifCenter.AUTO_EXPAND_NOTIF.lazyGet()
-    private val ignoreFocusNotif by Preferences.SystemUI.NotifCenter.EXPAND_IGNORE_FOCUS.lazyGet()
+object ExpandNotification : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
+    @Volatile
+    private var autoExpand = 0
+    @Volatile
+    private var ignoreFocusNotif = false
+    @Volatile
+    private var needHookPipeline = false
+    @Volatile
+    private var pipelineHook: XposedInterface.HookHandle? = null
 
     private val clzRowAppearanceCoordinator by "com.android.systemui.statusbar.notification.collection.coordinator.RowAppearanceCoordinator".lazyClassOrNull()
     private val clzPipelineEntry by "com.android.systemui.statusbar.notification.collection.PipelineEntry".lazyClassOrNull()
-    private val getRepresentativeEntry by lazy {
+    private val clzRowAppearanceCoordinatorCallback by $$"com.android.systemui.statusbar.notification.collection.coordinator.RowAppearanceCoordinator$attach$1".lazyClassOrNull()
+    private val metAsListEntry by lazy {
         clzPipelineEntry?.resolve()?.firstMethodOrNull {
+            name = "asListEntry"
+        }?.toTyped<Any>()
+    }
+    private val getRepresentativeEntry by lazy {
+        "com.android.systemui.statusbar.notification.collection.ListEntry".toClassOrNull()?.resolve()?.firstMethodOrNull {
             name = "getRepresentativeEntry"
         }?.toTyped<Any>()
     }
@@ -49,10 +65,22 @@ object ExpandNotification : StaticHooker() {
     }
 
     override fun onInit() {
-        updateSelfState(autoExpand != 0)
+        registerDisposeCleanup(
+            Preferences.SystemUI.NotifCenter.AUTO_EXPAND_NOTIF.observe {
+                autoExpand = it
+                updateSelfState(autoExpand != 0)
+                checkPipeline()
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
+        registerStopCleanup(
+            Preferences.SystemUI.NotifCenter.EXPAND_IGNORE_FOCUS.observe {
+                ignoreFocusNotif = it
+                checkPipeline()
+            }
+        )
         clzRowAppearanceCoordinator?.apply {
             val fldAutoExpandFirstNotification = resolve().firstFieldOrNull {
                 name = "mAutoExpandFirstNotification"
@@ -60,7 +88,9 @@ object ExpandNotification : StaticHooker() {
             val fldAlwaysExpandNonGroupedNotification = resolve().firstFieldOrNull {
                 name = "mAlwaysExpandNonGroupedNotification"
             }?.toTyped<Boolean>()
-            resolve().firstConstructor().hook {
+            resolve().firstMethodOrNull {
+                name = "attach"
+            }?.hook {
                 val ori = proceed()
                 when (autoExpand) {
                     1 -> {
@@ -73,9 +103,20 @@ object ExpandNotification : StaticHooker() {
                 result(ori)
             }
         }
-        if (autoExpand == 1 && ignoreFocusNotif && mSbn != null && mIsFocusNotification != null && clzPipelineEntry != null) {
-            $$"com.android.systemui.statusbar.notification.collection.coordinator.RowAppearanceCoordinator$attach$1".toClassOrNull()?.apply {
-                resolve().firstMethodOrNull {
+    }
+
+    override fun onStop() {
+        pipelineHook?.unhook()
+        needHookPipeline = false
+    }
+
+    private fun checkPipeline() {
+        if (mSbn == null || mIsFocusNotification == null || clzPipelineEntry == null || clzRowAppearanceCoordinatorCallback == null) return
+        val needHook = (autoExpand == 1 && ignoreFocusNotif)
+        if (needHook != needHookPipeline) {
+            pipelineHook?.unhook()
+            if (needHook) {
+                pipelineHook = clzRowAppearanceCoordinatorCallback?.resolve()?.firstMethodOrNull {
                     name {
                         it.startsWith("onBeforeRenderList")
                     }
@@ -83,7 +124,8 @@ object ExpandNotification : StaticHooker() {
                     val newArgs = args.toTypedArray()
                     (newArgs[0] as? List<*>)?.filter { entry ->
                         if (clzPipelineEntry?.isInstance(entry) == true) {
-                            val notificationEntry = getRepresentativeEntry?.invoke(entry) ?: return@filter true
+                            val asListEntry = metAsListEntry?.invoke(entry) ?: return@filter true
+                            val notificationEntry = getRepresentativeEntry?.invoke(asListEntry) ?: return@filter true
                             val sbn = mSbn?.get(notificationEntry) ?: return@filter true
                             val isFocusNotification = mIsFocusNotification?.get(sbn) ?: false
                             if (isFocusNotification) return@filter false
@@ -95,6 +137,7 @@ object ExpandNotification : StaticHooker() {
                     result(proceed(newArgs))
                 }
             }
+            needHookPipeline = needHook
         }
     }
 }

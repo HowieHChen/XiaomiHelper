@@ -24,39 +24,55 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.core.view.get
+import androidx.core.view.isNotEmpty
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.Constants.BatteryIndicator.REAL_STYLE_ICON_ONLY
-import dev.lackluster.mihelper.data.Constants.BatteryIndicator.REAL_STYLE_TEXT_IN
 import dev.lackluster.mihelper.data.Constants.BatteryIndicator.REAL_STYLE_LINE
+import dev.lackluster.mihelper.data.Constants.BatteryIndicator.REAL_STYLE_TEXT_IN
 import dev.lackluster.mihelper.data.Constants.BatteryIndicator.REAL_STYLE_TEXT_OUT
 import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_DEFAULT
-import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_ICON_ONLY
-import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_TEXT_IN
-import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_LINE
-import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_TEXT_OUT
-import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_TEXT_ONLY
 import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_HIDDEN
+import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_ICON_ONLY
+import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_LINE
+import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_TEXT_IN
+import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_TEXT_ONLY
+import dev.lackluster.mihelper.data.Constants.BatteryIndicator.STYLE_TEXT_OUT
 import dev.lackluster.mihelper.data.Constants.BatteryIndicator.TAG_POSITION_CONTROL_CENTER
-import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiBatteryMeterView
-import androidx.core.view.isNotEmpty
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiBatteryMeterView
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.extraOf
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object BatteryIndicatorStyle : StaticHooker() {
+object BatteryIndicatorStyle : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     private var View.nowStyle by extraOf<Int>("KEY_STYLE")
     private var View.realStyle by extraOf<Int>("KEY_STYLE_REAL")
 
-    private val batteryStyleBar by Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_BAR.lazyGet()
-    private val batteryStyleCC by Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_CC.lazyGet()
+    @Volatile
+    private var batteryStyleBar = 0
+    @Volatile
+    private var batteryStyleCC = 0
 
     override fun onInit() {
-        updateSelfState(batteryStyleBar != STYLE_DEFAULT || batteryStyleCC != STYLE_DEFAULT)
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_BAR.observe {
+                batteryStyleBar = it
+                updateSelfState(batteryStyleBar != STYLE_DEFAULT || batteryStyleCC != STYLE_DEFAULT)
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_CC.observe {
+                batteryStyleCC = it
+                updateSelfState(batteryStyleBar != STYLE_DEFAULT || batteryStyleCC != STYLE_DEFAULT)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         clzMiuiBatteryMeterView?.apply {
             val mLayoutFromTag = resolve().firstFieldOrNull {
                 name = "mLayoutFromTag"

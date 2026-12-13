@@ -22,22 +22,39 @@ package dev.lackluster.mihelper.hook.rules.systemui.notif
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
+import com.highcapable.kavaref.extension.makeAccessible
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
+import dev.lackluster.mihelper.hook.utils.setStaticFinalWithUnsafe
 import dev.lackluster.mihelper.utils.Device
 
-object NotifWhitelist : StaticHooker() {
-    override fun onInit() {
-        updateSelfState(Preferences.SystemUI.NotifCenter.DISABLE_NOTIF_WHITELIST.get() && !Device.isInternationalBuild)
+object NotifWhitelist : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
+    private val fldUseWhiteLists by lazy {
+        "com.miui.systemui.notification.NotificationSettingsManager".toClassOrNull()?.resolve()?.firstFieldOrNull {
+            name = "USE_WHITE_LISTS"
+            modifiers(Modifiers.STATIC)
+        }?.self?.apply {
+            makeAccessible()
+        }
     }
 
-    override fun onHook() {
-        "com.miui.systemui.notification.NotificationSettingsManager".toClassOrNull()?.apply {
-            resolve().firstFieldOrNull {
-                name = "USE_WHITE_LISTS"
-                modifiers(Modifiers.STATIC)
-            }?.set(false)
-        }
+    override fun onInit() {
+        registerDisposeCleanup(
+            Preferences.SystemUI.NotifCenter.DISABLE_NOTIF_WHITELIST.observe {
+                updateSelfState(it && !Device.isInternationalBuild)
+            }
+        )
+    }
+
+    override fun onStart() {
+        fldUseWhiteLists?.setStaticFinalWithUnsafe(false)
+    }
+
+    override fun onStop() {
+        fldUseWhiteLists?.setStaticFinalWithUnsafe(!Device.isInternationalBuild)
     }
 }

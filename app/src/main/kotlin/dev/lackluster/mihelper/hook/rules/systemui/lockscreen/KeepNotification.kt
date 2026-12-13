@@ -23,13 +23,16 @@ package dev.lackluster.mihelper.hook.rules.systemui.lockscreen
 import android.content.res.Resources
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils
 import dev.lackluster.mihelper.hook.rules.systemui.compat.ResourcesWrapper
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object KeepNotification : StaticHooker() {
+object KeepNotification : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
+
     private val booleanOverrides by lazy {
         mapOf(
             ResourcesUtils.kept_notifications_on_keyguard to true
@@ -40,7 +43,7 @@ object KeepNotification : StaticHooker() {
         updateSelfState(Preferences.SystemUI.LockScreen.KEEP_NOTIFICATION.get())
     }
 
-    override fun onHook() {
+    override fun onStart() {
         "com.android.systemui.MiuiOperatorCustomizedPolicy".toClassOrNull()?.apply {
             val fldShowKeyguardNotifications = resolve().firstFieldOrNull {
                 name = "mShowKeyguardNotifications"

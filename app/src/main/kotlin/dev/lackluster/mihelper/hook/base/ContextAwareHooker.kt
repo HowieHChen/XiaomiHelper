@@ -6,7 +6,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import com.highcapable.kavaref.KavaRef.Companion.resolve
+import com.highcapable.kavaref.condition.type.Modifiers
 import dev.lackluster.mihelper.hook.utils.e
+import dev.lackluster.mihelper.hook.utils.toTyped
 
 /**
  * 每个实例取得一次目标应用的 Context，供 onReady 初始化资源缓存。
@@ -41,10 +43,15 @@ abstract class ContextAwareHooker : BaseHooker() {
         findExistingHostContext()?.let(::initializeResourcesOnce)
     }
 
-    private fun findExistingHostContext(): Context? = try {
+    private val metCurrentApplication by lazy {
         "android.app.ActivityThread".toClassOrNull()?.resolve()?.firstMethodOrNull {
             name = "currentApplication"
-        }?.invoke() as? Context
+            modifiers(Modifiers.STATIC)
+        }?.toTyped<Context>()
+    }
+
+    private fun findExistingHostContext(): Context? = try {
+        metCurrentApplication?.invoke(null)
     } catch (failure: ReflectiveOperationException) {
         e(failure) { "Failed to query existing Application for $targetPackage; waiting for attachBaseContext" }
         null
