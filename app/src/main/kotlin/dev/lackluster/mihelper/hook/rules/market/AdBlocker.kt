@@ -41,6 +41,8 @@ object AdBlocker : BaseHooker() {
     private val clzListAppComponent by "com.xiaomi.market.common.component.componentbeans.ListAppComponent".lazyClassOrNull()
     private val clzAladdinDownloadBottomLowComponent by "com.xiaomi.market.common.component.componentbeans.AladdinDownloadBottomLowComponent".lazyClassOrNull()
     private val clzRecommendCollectionComponent by "com.xiaomi.market.common.component.componentbeans.RecommendCollectionComponent".lazyClassOrNull()
+    private val clzSearchResultFragment by "com.xiaomi.market.business_ui.search.NativeSearchResultFragment".lazyClassOrNull()
+    private val clzSearchGuideFragment by "com.xiaomi.market.business_ui.search.NativeSearchGuideFragment".lazyClassOrNull()
 
     private val valueOfDetailType by lazy {
         "com.xiaomi.market.business_ui.detail.DetailType".toClassOrNull()?.resolve()?.firstMethodOrNull {
@@ -166,42 +168,45 @@ object AdBlocker : BaseHooker() {
                 }
             }
         }
-        // 搜索结果页
-        "com.xiaomi.market.business_ui.search.NativeSearchResultFragment".toClassOrNull()?.apply {
+        // 搜索结果页与搜索页
+        // 4.132.10 起 parseResponseData 上移到 NativeBaseSearchFragment 并改为协程异步解析，
+        // 该方法直接返回 null、不再承载组件列表，原有返回值过滤随之失效。
+        // 组件列表在所有分页都会统一经过 BaseViewModel.parseResponse，改在此处按宿主页面过滤。
+        "com.xiaomi.market.business_ui.base.BaseViewModel".toClassOrNull()?.apply {
             resolve().firstMethodOrNull {
-                name = "parseResponseData"
+                name = "parseResponse"
+                parameterCount = 3
             }?.hook {
                 val ori = proceed()
                 val parsedComponents = (ori as? List<Any?>)?.toMutableList()
-                if (parsedComponents != null) {
-                    parsedComponents.retainAll {
-                        clzListAppComponent?.isInstance(it) == true ||
-                                clzAladdinDownloadBottomLowComponent?.isInstance(it) == true ||
-                                clzRecommendCollectionComponent?.isInstance(it) == true
-                    }
-                    result(parsedComponents)
-                } else {
+                val host = getArg(0)
+                if (parsedComponents == null || host == null) {
                     result(ori)
+                } else {
+                    when {
+                        // 搜索结果页：只保留应用列表、阿拉丁低栏与推荐合集
+                        clzSearchResultFragment?.isInstance(host) == true -> {
+                            parsedComponents.retainAll {
+                                clzListAppComponent?.isInstance(it) == true ||
+                                        clzAladdinDownloadBottomLowComponent?.isInstance(it) == true ||
+                                        clzRecommendCollectionComponent?.isInstance(it) == true
+                            }
+                            result(parsedComponents)
+                        }
+                        // 搜索页：只保留搜索历史
+                        clzSearchGuideFragment?.isInstance(host) == true -> {
+                            parsedComponents.retainAll {
+                                clzSearchHistoryComponent?.isInstance(it) == true
+                            }
+                            result(parsedComponents)
+                        }
+                        else -> result(ori)
+                    }
                 }
             }
         }
-        // 搜索页
         "com.xiaomi.market.business_ui.search.NativeSearchGuideFragment".toClassOrNull()?.apply {
-            resolve().firstMethodOrNull {
-                name = "parseResponseData"
-            }?.hook {
-                val ori = proceed()
-                val parsedComponents = (ori as? List<Any?>)?.toMutableList()
-                if (parsedComponents != null) {
-                    parsedComponents.retainAll {
-                        clzSearchHistoryComponent?.isInstance(it) == true
-                    }
-                    result(parsedComponents)
-                } else {
-                    result(ori)
-                }
-            }
-            resolve().firstMethodOrNull {
+            resolve().optional().firstMethodOrNull {
                 name = "isLoadMoreEndGone"
             }?.hook {
                 result(true)
