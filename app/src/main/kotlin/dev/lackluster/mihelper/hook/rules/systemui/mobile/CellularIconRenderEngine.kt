@@ -17,9 +17,6 @@ import androidx.core.graphics.createBitmap
 import dev.lackluster.mihelper.BuildConfig
 import dev.lackluster.mihelper.data.Constants
 import dev.lackluster.mihelper.data.Constants.VARIABLE_FONT_DEFAULT_PATH
-import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
 import dev.lackluster.mihelper.utils.MLog
 import dev.lackluster.mihelper.utils.StackedMobileIconUtils
 import dev.lackluster.mihelper.utils.SystemProperties
@@ -29,30 +26,34 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-object CellularIconRenderEngine {
+internal class CellularIconRenderEngine private constructor(
+    val config: StackedMobileConfig.Render,
+    private val statusBarHeightResId: Int,
+) {
     private data class FinalIconCacheKey(
         val state: CellularIconState,
         val isRtl: Boolean,
     )
 
-    private const val TAG = "CellularIconRenderEngine"
+    companion object {
+        private const val TAG = "CellularIconRenderEngine"
 
-    private val typeFontMode by Preferences.SystemUI.StatusBar.StackedMobile.TYPE_FONT_MODE.lazyGet()
-    private val typeWidthCondensed by lazy {
-        Preferences.SystemUI.StatusBar.StackedMobile.TYPE_WIDTH_CONDENSED.get().coerceIn(10, 200)
-    }
-
-    private val standaloneTypeSizeDp by Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_SIZE.lazyGet()
-    private val standaloneTypePaddingStartDp by Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_PADDING_START_VAL.lazyGet()
-    private val standaloneTypePaddingEndDp by Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_PADDING_END_VAL.lazyGet()
-    private val standaloneTypeVerticalOffsetDp by Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_VERTICAL_OFFSET.lazyGet()
-    private val standaloneTypeFontWeight by lazy {
-        Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_FONT_WEIGHT.get().coerceIn(1..1000)
-    }
-
-    private val smallTypeSizeDp by Preferences.SystemUI.StatusBar.StackedMobile.SMALL_TYPE_SIZE.lazyGet()
-    private val smallTypeFontWeight by lazy {
-        Preferences.SystemUI.StatusBar.StackedMobile.SMALL_TYPE_FONT_WEIGHT.get().coerceIn(1..1000)
+        // 后台只准备新实例的字体、SVG 和文字锚点，交给主线程后再生成位图和 Icon。
+        fun prepare(
+            context: Context,
+            iconHeightResId: Int,
+            config: StackedMobileConfig.Render,
+            remoteFontFd: ParcelFileDescriptor?,
+            customSingleSvg: String?,
+            customStackedSvg: String?,
+        ): CellularIconRenderEngine {
+            val engine = CellularIconRenderEngine(config, iconHeightResId)
+            engine.initTypefaces(context, remoteFontFd)
+            check(engine.initVectorPictures(context, customSingleSvg, customStackedSvg)) {
+                "Failed to prepare mobile signal SVGs"
+            }
+            return engine
+        }
     }
 
     private var typefaceStandaloneTypeNormal = Typeface.DEFAULT_BOLD
@@ -60,13 +61,7 @@ object CellularIconRenderEngine {
     private var typefaceSmallTypeNormal = Typeface.DEFAULT_BOLD
     private var typefaceSmallTypeCondensed = Typeface.DEFAULT_BOLD
 
-    private val isStandaloneTypeAutoSpecialOpt by lazy {
-        (typeFontMode == 2 || typeFontMode == 3)
-    }
-
-    @Volatile
-    var isPreloaded = false // 对外公开这个状态
-        private set
+    private val isStandaloneTypeAutoSpecialOpt = config.typeFontMode == 2 || config.typeFontMode == 3
 
     // L1: 矢量层，不受分辨率影响，永久缓存 (占用内存极小)
     private val vectorCache = HashMap<String, Picture>(42)
@@ -86,104 +81,69 @@ object CellularIconRenderEngine {
     private var currentDpi = -1
     private var currentDensity = 3.0f
     private var currentIconHeightPx = 20
-    private var statusBarHeightResId = 0
-    private var signalScale = 1f
-    private var signalPaddingStartDp = 0f
-    private var signalPaddingEndDp = 0f
 
-    fun preload(
-        context: Context,
-        iconHeightResId: Int,
-        remoteFontFd: ParcelFileDescriptor?,
-        customSingleSvg: String?,
-        customStackedSvg: String?,
-    ): Boolean {
-        if (isPreloaded) return false
-        synchronized(this) {
-            if (isPreloaded) return false
-            this.statusBarHeightResId = iconHeightResId
-            ensureEnvironment(context, forceUpdate = true)
-            initSignalRenderConfig()
-
-            initTypefaces(context, remoteFontFd)
-            val vectorLoaded = initVectorPictures(context, customSingleSvg, customStackedSvg)
-
-            "4G,4G+,LTE,5G,5G+,5GA".split(",").forEach {
-                getL2SmallTypeBitmap(it)
-                renderStandalone(
-                    CellularIconState.StandaloneNetType(it),
-                    context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                )
-            }
-
-            isPreloaded = true
-            return vectorLoaded
-        }
+    // 释放位图和成品缓存，保留可复用的 SVG Picture 和字体。
+    fun clearRasterCaches() {
+        signalBitmapCache.clear()
+        smallTypeBitmapCache.clear()
+        standaloneTypeIconCache.clear()
+        finalIconCache.evictAll()
     }
 
-    private fun ensureEnvironment(context: Context, forceUpdate: Boolean = false) {
-        val newDpi = context.resources.displayMetrics.densityDpi
-        if (forceUpdate || newDpi != currentDpi) {
-            // DPI 变了（比如用户在系统设置里改了显示大小），立刻清空光栅缓存！
-            signalBitmapCache.clear()
-            smallTypeBitmapCache.clear()
-            standaloneTypeIconCache.clear()
-            finalIconCache.evictAll() // L3 清理
-
-            currentDpi = newDpi
-            currentDensity = context.resources.displayMetrics.density
-            if (statusBarHeightResId != 0) {
-                // 只有在这里才去查 Resource 表！性能大幅提升！
-                currentIconHeightPx = context.resources.getDimensionPixelSize(statusBarHeightResId)
-            }
+    private fun ensureEnvironment(context: Context) {
+        val metrics = context.resources.displayMetrics
+        val iconHeight = if (statusBarHeightResId != 0) {
+            context.resources.getDimensionPixelSize(statusBarHeightResId)
+        } else {
+            20
         }
-    }
+        if (metrics.densityDpi == currentDpi && metrics.density == currentDensity && iconHeight == currentIconHeightPx) return
 
-    private fun initSignalRenderConfig() {
-        signalScale = Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_SCALE.get().coerceIn(0.5f, 1.5f)
-        signalPaddingStartDp = Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_PADDING_START.get().coerceAtLeast(0f)
-        signalPaddingEndDp = Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_PADDING_END.get().coerceAtLeast(0f)
+        clearRasterCaches()
+        currentDpi = metrics.densityDpi
+        currentDensity = metrics.density
+        currentIconHeightPx = iconHeight
     }
 
     private fun initTypefaces(context: Context, remoteFontFd: ParcelFileDescriptor?) {
         var fallbackToDefaultFont = false
-        if (typeFontMode == 1) {
+        if (config.typeFontMode == 1) {
             try {
                 if (remoteFontFd != null) {
                     typefaceStandaloneTypeNormal = Typeface.Builder(remoteFontFd.fileDescriptor)
-                        .setFontVariationSettings("'wght' $standaloneTypeFontWeight")
+                        .setFontVariationSettings("'wght' ${config.standaloneTypeFontWeight}")
                         .build()
                     typefaceSmallTypeNormal = Typeface.Builder(remoteFontFd.fileDescriptor)
-                        .setFontVariationSettings("'wght' $smallTypeFontWeight")
+                        .setFontVariationSettings("'wght' ${config.smallTypeFontWeight}")
                         .build()
                 } else {
                     val defaultPath = SystemProperties.get("ro.miui.ui.font.mi_font_path", VARIABLE_FONT_DEFAULT_PATH)
                     typefaceStandaloneTypeNormal = Typeface.Builder(defaultPath)
-                        .setFontVariationSettings("'wght' $standaloneTypeFontWeight")
+                        .setFontVariationSettings("'wght' ${config.standaloneTypeFontWeight}")
                         .build()
                     typefaceSmallTypeNormal = Typeface.Builder(defaultPath)
-                        .setFontVariationSettings("'wght' $smallTypeFontWeight")
+                        .setFontVariationSettings("'wght' ${config.smallTypeFontWeight}")
                         .build()
                 }
             } catch (t: Throwable) {
                 fallbackToDefaultFont = true
                 MLog.e(TAG, t) { "Error parsing font from RemoteFile" }
             }
-        } else if (typeFontMode != 0) {
+        } else if (config.typeFontMode != 0) {
             try {
                 val moduleContext = context.createPackageContext(BuildConfig.APPLICATION_ID, Context.CONTEXT_IGNORE_SECURITY)
-                val fontFileName = if (typeFontMode == 2) Constants.ASSETS_VF_MI_SANS_CONDENSED else Constants.ASSETS_VF_SF_PRO
+                val fontFileName = if (config.typeFontMode == 2) Constants.ASSETS_VF_MI_SANS_CONDENSED else Constants.ASSETS_VF_SF_PRO
                 typefaceStandaloneTypeNormal = Typeface.Builder(moduleContext.assets, fontFileName)
-                    .setFontVariationSettings("'wght' $standaloneTypeFontWeight, 'wdth' 100")
+                    .setFontVariationSettings("'wght' ${config.standaloneTypeFontWeight}, 'wdth' 100")
                     .build()
                 typefaceStandaloneTypeCondensed = Typeface.Builder(moduleContext.assets, fontFileName)
-                    .setFontVariationSettings("'wght' $standaloneTypeFontWeight, 'wdth' $typeWidthCondensed")
+                    .setFontVariationSettings("'wght' ${config.standaloneTypeFontWeight}, 'wdth' ${config.typeWidthCondensed}")
                     .build()
                 typefaceSmallTypeNormal = Typeface.Builder(moduleContext.assets, fontFileName)
-                    .setFontVariationSettings("'wght' $smallTypeFontWeight, 'wdth' 100")
+                    .setFontVariationSettings("'wght' ${config.smallTypeFontWeight}, 'wdth' 100")
                     .build()
                 typefaceSmallTypeCondensed = Typeface.Builder(moduleContext.assets, fontFileName)
-                    .setFontVariationSettings("'wght' $smallTypeFontWeight, 'wdth' $typeWidthCondensed")
+                    .setFontVariationSettings("'wght' ${config.smallTypeFontWeight}, 'wdth' ${config.typeWidthCondensed}")
                     .build()
             } catch (t: Throwable) {
                 fallbackToDefaultFont = true
@@ -193,6 +153,8 @@ object CellularIconRenderEngine {
         if (fallbackToDefaultFont) {
             typefaceStandaloneTypeNormal = Typeface.DEFAULT_BOLD
             typefaceSmallTypeNormal = Typeface.DEFAULT_BOLD
+            typefaceStandaloneTypeCondensed = Typeface.DEFAULT_BOLD
+            typefaceSmallTypeCondensed = Typeface.DEFAULT_BOLD
         }
     }
 
@@ -215,45 +177,49 @@ object CellularIconRenderEngine {
             }.getOrDefault("")
         }
 
-        val singleMobileSVGString = when (Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_SVG_SINGLE.get()) {
+        val singleMobileSVGString = when (config.singleSvgStyle) {
             0 -> getAssetSvg(Constants.ASSETS_SVG_SIGNAL_HYPER_OS_3_SINGLE)
             1 -> getAssetSvg(Constants.ASSETS_SVG_SIGNAL_IOS_26_SINGLE)
             3 -> getAssetSvg(Constants.ASSETS_SVG_SIGNAL_IOS_27_SINGLE)
             else -> customSingleSvg?.takeIf { it.isNotBlank() } ?: getAssetSvg(Constants.ASSETS_SVG_SIGNAL_HYPER_OS_3_SINGLE)
         }
 
-        val stackedMobileSVGString = when (Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_SVG_STACKED.get()) {
+        val stackedMobileSVGString = when (config.stackedSvgStyle) {
             0 -> getAssetSvg(Constants.ASSETS_SVG_SIGNAL_HYPER_OS_3_STACKED)
             1 -> getAssetSvg(Constants.ASSETS_SVG_SIGNAL_IOS_26_STACKED)
             3 -> getAssetSvg(Constants.ASSETS_SVG_SIGNAL_IOS_27_STACKED)
             else -> customStackedSvg?.takeIf { it.isNotBlank() } ?: getAssetSvg(Constants.ASSETS_SVG_SIGNAL_HYPER_OS_3_STACKED)
         }
 
-        singleTypeCenterPercent = StackedMobileIconUtils.extractTypeContainerBounds(singleMobileSVGString)
-        stackedTypeCenterPercent = StackedMobileIconUtils.extractTypeContainerBounds(stackedMobileSVGString)
-        val alphaFilled = Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_ALPHA_FG.get()
-        val alphaBackground = Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_ALPHA_BG.get()
-        val alphaError = Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_ALPHA_ERROR.get()
-        val done1 = StackedMobileIconUtils.generateSingleSignalPictures(
-            singleMobileSVGString = singleMobileSVGString,
-            pictureCache = vectorCache,
-            alphaFilled = alphaFilled,
-            alphaBackground = alphaBackground,
-            alphaError = alphaError
-        )
-        val done2 = StackedMobileIconUtils.generateStackedSignalPictures(
-            stackedMobileSVGString = stackedMobileSVGString,
-            pictureCache = vectorCache,
-            alphaFilled = alphaFilled,
-            alphaBackground = alphaBackground,
-            alphaError = alphaError,
-        )
-        return done1 && done2
+        fun loadPictures(
+            svg: String,
+            fallbackAsset: String,
+            generate: (String, MutableMap<String, Picture>, Float, Float, Float) -> Boolean,
+        ): String? {
+            if (generate(svg, vectorCache, config.signalAlphaFg, config.signalAlphaBg, config.signalAlphaError)) {
+                return svg
+            }
+            val fallback = getAssetSvg(fallbackAsset)
+            return fallback.takeIf {
+                it != svg && generate(it, vectorCache, config.signalAlphaFg, config.signalAlphaBg, config.signalAlphaError)
+            }
+        }
+
+        val single = loadPictures(
+            singleMobileSVGString, Constants.ASSETS_SVG_SIGNAL_HYPER_OS_3_SINGLE,
+            StackedMobileIconUtils::generateSingleSignalPictures,
+        ) ?: return false
+        val stacked = loadPictures(
+            stackedMobileSVGString, Constants.ASSETS_SVG_SIGNAL_HYPER_OS_3_STACKED,
+            StackedMobileIconUtils::generateStackedSignalPictures,
+        ) ?: return false
+        singleTypeCenterPercent = StackedMobileIconUtils.extractTypeContainerBounds(single)
+        stackedTypeCenterPercent = StackedMobileIconUtils.extractTypeContainerBounds(stacked)
+        return true
     }
 
-
+    // 主线程在取图时用当前 controller 的资源校验尺寸和布局方向。
     fun getIcon(context: Context, state: CellularIconState): Icon? {
-        if (!isPreloaded) return null
         ensureEnvironment(context)
         val isRtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val cacheKey = FinalIconCacheKey(state, isRtl)
@@ -289,10 +255,6 @@ object CellularIconRenderEngine {
     }
 
     private fun renderStandalone(state: CellularIconState.StandaloneNetType, isRtl: Boolean): Icon? {
-        if (!isPreloaded) {
-            return null
-        }
-
         val type = state.netType
         val cacheKey = "$type@$isRtl"
 
@@ -305,7 +267,7 @@ object CellularIconRenderEngine {
         val targetLetterSpacing = if (isCondensed) 0.02f else 0f // 压缩字体给 2% (0.02f) 的呼吸空间，Normal 保持 0% (0f)
         val isSpecialOpt = isStandaloneTypeAutoSpecialOpt && (type in listOf("4G+", "5G+", "5GA"))
 
-        val baseTextSize = standaloneTypeSizeDp * density
+        val baseTextSize = config.standaloneTypeSizeDp * density
         val subTextSize = baseTextSize * 0.7f
 
         // 4. 配置抗锯齿文本画笔 (TextPaint)
@@ -345,8 +307,8 @@ object CellularIconRenderEngine {
         }
 
         val exactVisualTextWidth = textWidth - tailSpacePx
-        val paddingStartPx = standaloneTypePaddingStartDp * density
-        val paddingEndPx = standaloneTypePaddingEndDp * density
+        val paddingStartPx = config.standaloneTypePaddingStartDp * density
+        val paddingEndPx = config.standaloneTypePaddingEndDp * density
         val actualPaddingLeftPx = if (isRtl) paddingEndPx else paddingStartPx
         val actualPaddingRightPx = if (isRtl) paddingStartPx else paddingEndPx
 
@@ -365,7 +327,7 @@ object CellularIconRenderEngine {
 
         // 7. 计算完美的几何中心与垂直居中基线
         val startX = actualPaddingLeftPx
-        val verticalOffsetPx = standaloneTypeVerticalOffsetDp * density
+        val verticalOffsetPx = config.standaloneTypeVerticalOffsetDp * density
         val centerY = (bitmapHeight / 2f) + verticalOffsetPx
         // Baseline 公式：中心点 Y 减去 (上浮与下沉的平均偏差)
         val baselineY = centerY - (fontMetrics.descent + fontMetrics.ascent) / 2f
@@ -399,8 +361,8 @@ object CellularIconRenderEngine {
         isRtl: Boolean,
     ): Bitmap {
         val contentBitmap = composeSignalAndTypeContent(signalBitmap, netType, centerPercent)
-        val paddingStartPx = (signalPaddingStartDp * currentDensity).roundToInt()
-        val paddingEndPx = (signalPaddingEndDp * currentDensity).roundToInt()
+        val paddingStartPx = (config.signalPaddingStartDp * currentDensity).roundToInt()
+        val paddingEndPx = (config.signalPaddingEndDp * currentDensity).roundToInt()
         val paddingLeftPx = if (isRtl) paddingEndPx else paddingStartPx
         val paddingRightPx = if (isRtl) paddingStartPx else paddingEndPx
         val bitmapHeight = currentIconHeightPx
@@ -466,12 +428,12 @@ object CellularIconRenderEngine {
     }
 
     private fun getL2SignalBitmap(key: String): Bitmap? {
-        val cacheKey = "$key@$signalScale"
+        val cacheKey = "$key@${config.signalScale}"
         signalBitmapCache[cacheKey]?.let { return it }
         val picture = vectorCache[key] ?: return null
-        if (currentIconHeightPx <= 0) return null
+        if (currentIconHeightPx <= 0 || picture.width <= 0 || picture.height <= 0) return null
 
-        val targetHeightPx = max(1, (currentIconHeightPx * signalScale).roundToInt())
+        val targetHeightPx = max(1, (currentIconHeightPx * config.signalScale).roundToInt())
         val targetWidthPx = max(1, (targetHeightPx * (picture.width.toFloat() / picture.height.toFloat())).roundToInt())
 
         val bitmap = createBitmap(targetWidthPx, targetHeightPx, Bitmap.Config.ALPHA_8)
@@ -484,12 +446,12 @@ object CellularIconRenderEngine {
     }
 
     private fun getL2SmallTypeBitmap(text: String): Bitmap? {
-        val cacheKey = "$text@$signalScale"
+        val cacheKey = "$text@${config.signalScale}"
         smallTypeBitmapCache[cacheKey]?.let { return it }
 
         // 简单的文字绘制，无需外边距，因为我们要通过中心对齐把它嵌进去
         val density = currentDensity
-        val textSizePx = smallTypeSizeDp * density * signalScale
+        val textSizePx = config.smallTypeSizeDp * density * config.signalScale
         val isCondensed = isStandaloneTypeAutoSpecialOpt && text.length > 2
         val targetTypeface = if (isCondensed) typefaceSmallTypeCondensed else typefaceSmallTypeNormal
 //        val targetLetterSpacing = if (isCondensed) 0.02f else 0f // 压缩字体给 2% (0.02f) 的呼吸空间，Normal 保持 0% (0f)

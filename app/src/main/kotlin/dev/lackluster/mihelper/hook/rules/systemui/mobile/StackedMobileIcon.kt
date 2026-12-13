@@ -2,12 +2,14 @@ package dev.lackluster.mihelper.hook.rules.systemui.mobile
 
 import android.content.Context
 import android.graphics.drawable.Icon
+import android.os.Handler
+import android.os.Looper
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.BuildConfig
 import dev.lackluster.mihelper.data.Constants
 import dev.lackluster.mihelper.data.Constants.VARIABLE_FONT_DEFAULT_PATH
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils
 import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.status_bar_icon_height
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils
@@ -19,9 +21,7 @@ import dev.lackluster.mihelper.hook.rules.systemui.compat.MutableStateFlowCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.ReadonlyStateFlowCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.TripleCompat
 import dev.lackluster.mihelper.hook.utils.HostExecutor
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
-import dev.lackluster.mihelper.hook.utils.d
 import dev.lackluster.mihelper.hook.utils.e
 import dev.lackluster.mihelper.hook.utils.toTyped
 import dev.lackluster.mihelper.utils.SystemProperties
@@ -29,19 +29,67 @@ import java.io.FileInputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
-object StackedMobileIcon : StaticHooker() {
-    private val enabled by Preferences.SystemUI.StatusBar.StackedMobile.ENABLED.lazyGet()
-    private val prefFontPath by Preferences.SystemUI.StatusBar.StackedMobile.FONT_PATH_ORIGINAL.lazyGet()
+object StackedMobileIcon : BaseHooker() {
+    override val supportsRuntimeToggle = true
+    override val supportsHotReload = true
+
+    private const val PRELOAD_TAG = "PRELOAD_STACKED_MOBILE_SVG"
+    private const val RELOAD_CONTROLLER = "controller"
+    private const val RELOAD_VIEW_MODEL = "viewModel"
+    private const val RELOAD_SCOPE = "scope"
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val configFlow by lazy { MutableStateFlowCompat<StackedMobileConfig>(null) }
     private val defFontPath by lazy {
         SystemProperties.get("ro.miui.ui.font.mi_font_path", VARIABLE_FONT_DEFAULT_PATH)
     }
-    private val configFlow by lazy { MutableStateFlowCompat<StackedMobileConfig>(null) }
 
-    private val simCacheMap = HashMap<Int, SimPipelineCache>()
-    private val flowJobs = mutableListOf<Any?>()
+    private data class MobileHost(val viewModel: Any, val scope: Any)
 
-    private var relaySim1ConnectionInfo: Any? = null
-    private var relaySim2ConnectionInfo: Any? = null
+    private class ActiveSession(
+        val activation: Long,
+        val controller: Any,
+        val host: MobileHost,
+    ) {
+        var configJob: Any? = null
+        var subscriptionsJob: Any? = null
+        val pipelines = HashMap<Int, SimPipelineCache>()
+        var subIds = emptyList<Int>()
+        var pendingConfig: StackedMobileConfig.Render? = null
+        var icons: CellularIconInteractor.Icons? = null
+    }
+
+    @Volatile private var capturedController: Any? = null
+    @Volatile private var capturedMobileHost: MobileHost? = null
+
+    private val slots = listOf(
+        Constants.IconSlots.STACKED_MOBILE_ICON,
+        Constants.IconSlots.STACKED_MOBILE_TYPE,
+        Constants.IconSlots.SINGLE_MOBILE_SIM1,
+        Constants.IconSlots.SINGLE_MOBILE_SIM2,
+    )
+
+    // 会话和 slot 写入限于主线程。渲染素材可在同一模块代的再次启用时复用。
+    private var activeSession: ActiveSession? = null
+    private var renderer: CellularIconRenderEngine? = null
+
+    private val clzMobileIconsViewModel by "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MobileIconsViewModel".lazyClassOrNull()
+    private val fldAirplaneModeInteractor by lazy {
+        clzMobileIconsViewModel?.resolve()?.firstFieldOrNull { name = "airplaneModeInteractor" }?.toTyped<Any>()
+    }
+    private val fldInteractor by lazy {
+        clzMobileIconsViewModel?.resolve()?.firstFieldOrNull { name = "interactor" }?.toTyped<Any>()
+    }
+    private val fldMobileSubViewModels by lazy {
+        clzMobileIconsViewModel?.resolve()?.firstFieldOrNull { name = "mobileSubViewModels" }?.toTyped<Any>()
+    }
+    private val fldReuseCache by lazy {
+        clzMobileIconsViewModel?.resolve()?.firstFieldOrNull { name = "reuseCache" }?.toTyped<ConcurrentHashMap<Int, Any>>()
+    }
+    private val metGetDefaultDataSubId by lazy {
+        "com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconsInteractor".toClassOrNull()
+            ?.resolve()?.firstMethodOrNull { name { it.startsWith("getDefaultDataSubId") } }?.toTyped<Any>()
+    }
 
     private val clzMiuiMobileIconVMImpl by "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MiuiMobileIconVMImpl".lazyClassOrNull()
     private val fldShowName by lazy {
@@ -163,338 +211,340 @@ object StackedMobileIcon : StaticHooker() {
         }?.toTyped<String>()
     }
 
+    // 构造 Hook 随模块实例保留，关闭功能时也能捕获宿主。
     override fun onInit() {
         StackedMobileConfig.observedPreferences.forEach { preference ->
             registerDisposeCleanup(preference.observe(false) { checkState() })
         }
         checkState()
-        registerDisposeCleanup(
-            Preferences.SystemUI.StatusBar.StackedMobile.ENABLED.observe {
-                updateSelfState(it)
+        registerDisposeCleanup(Preferences.SystemUI.StatusBar.StackedMobile.ENABLED.observe { updateSelfState(it) })
+
+        "com.android.systemui.statusbar.pipeline.mobile.ui.MobileUiAdapter".toClassOrNull()?.apply {
+            val iconController = resolve().firstFieldOrNull { name = "iconController" }?.toTyped<Any>()
+            resolve().firstConstructorOrNull()?.hook(id = "stacked-mobile.adapter") {
+                val original = proceed()
+                iconController?.get(thisObject)?.let {
+                    capturedController = it
+                    mainHandler.post { tryStart() }
+                }
+                result(original)
             }
-        )
+        }
+        clzMobileIconsViewModel?.resolve()?.firstConstructorOrNull()?.hook(id = "stacked-mobile.view-model") {
+            val original = proceed()
+            val scope = args.firstOrNull { CommonClassUtils.clzCoroutineScope?.isInstance(it) == true }
+            if (scope != null) {
+                capturedMobileHost = MobileHost(thisObject, scope)
+                mainHandler.post { tryStart() }
+            }
+            result(original)
+        }
     }
 
     @Synchronized
     private fun checkState() {
-        if (isActive) {
-            configFlow.setValue(StackedMobileConfig.getCurrentConfig())
+        if (isActive) configFlow.setValue(StackedMobileConfig.getCurrentConfig())
+    }
+
+    override fun onStart() {
+        mainHandler.post { tryStart() }
+    }
+
+    override fun onStop() {
+        val token = captureActivation()
+        HostExecutor.cancel(PRELOAD_TAG)
+        mainHandler.post {
+            if (activeSession?.activation == token) stopRuntime()
         }
     }
 
-    override fun onHook() {
-        // 刷新图标的 Flow
-        "com.android.systemui.statusbar.pipeline.mobile.ui.MobileUiAdapter".toClassOrNull()?.apply {
-            val fldIconController = resolve().firstFieldOrNull {
-                name = "iconController"
-            }?.toTyped<Any>()
-            val fldScope = resolve().firstFieldOrNull {
-                name = "scope"
-            }?.toTyped<Any>()
-            resolve().firstMethodOrNull {
-                name = "start"
-            }?.hook {
-                val ori = proceed()
-                val iconController = fldIconController?.get(thisObject)
-                val coroutineScope = fldScope?.get(thisObject)
-                val context = fldContext?.get(iconController)
-                if (iconController == null || coroutineScope == null || context == null) {
-                    return@hook result(ori)
-                }
-                // 刷新图标通用方法
-                val renderIcon = { slot: String, state: CellularIconState ->
-                    val icon = CellularIconRenderEngine.getIcon(context, state)
-                    if (icon != null) {
-                        updateMobileIcon(iconController, slot, icon)
-                        IconControllerCompat.setIconVisibility(iconController, slot, true)
-                    } else {
-                        IconControllerCompat.setIconVisibility(iconController, slot, false)
-                    }
-                }
-                // 初始化图标缓存
-                HostExecutor.execute(
-                    tag = "PRELOAD_STACKED_MOBILE_SVG",
-                    backgroundTask = {
-                        val customSingleSvg = runCatching {
-                            module.openRemoteFile(Constants.REMOTE_FILE_STACKED_SIGNAL_SINGLE).use { pfd ->
-                                FileInputStream(pfd.fileDescriptor).bufferedReader().use { it.readText() }
-                            }
-                        }.getOrNull()
+    override fun onDispose() {
+        capturedController = null
+        capturedMobileHost = null
+        mainHandler.post {
+            stopRuntime()
+            renderer = null
+        }
+    }
 
-                        val customStackedSvg = runCatching {
-                            module.openRemoteFile(Constants.REMOTE_FILE_STACKED_SIGNAL_STACKED).use { pfd ->
-                                FileInputStream(pfd.fileDescriptor).bufferedReader().use { it.readText() }
-                            }
-                        }.getOrNull()
+    // 跨代只交接宿主引用。新版用当前偏好重新建立自己的订阅和缓存。
+    override fun onSaveReloadState(): Any {
+        val host = capturedMobileHost
+        return hashMapOf(
+            RELOAD_CONTROLLER to capturedController,
+            RELOAD_VIEW_MODEL to host?.viewModel,
+            RELOAD_SCOPE to host?.scope,
+        )
+    }
 
-                        if (prefFontPath.isNotBlank() && prefFontPath != defFontPath) {
-                            runCatching {
-                                module.openRemoteFile(Constants.REMOTE_FILE_STACKED_MOBILE_TYPE_FONT).use { pfd ->
-                                    CellularIconRenderEngine.preload(
-                                        context = context.applicationContext,
-                                        iconHeightResId = status_bar_icon_height,
-                                        remoteFontFd = pfd,
-                                        customSingleSvg = customSingleSvg,
-                                        customStackedSvg = customStackedSvg,
-                                    )
-                                }
-                            }.onFailure {
-                                e(it) { "Failed to read remote font file, fallback to MiSansVF.ttf" }
-                                CellularIconRenderEngine.preload(
-                                    context = context.applicationContext,
-                                    iconHeightResId = status_bar_icon_height,
-                                    remoteFontFd = null,
-                                    customSingleSvg = customSingleSvg,
-                                    customStackedSvg = customStackedSvg,
-                                )
-                            }
-                        } else {
-                            CellularIconRenderEngine.preload(
-                                context = context.applicationContext,
-                                iconHeightResId = status_bar_icon_height,
-                                remoteFontFd = null,
-                                customSingleSvg = customSingleSvg,
-                                customStackedSvg = customStackedSvg,
-                            )
-                        }
-                    },
-                    runOnMain = true,
-                    onResult = {
-                        // 数据在图标就绪前到达，补一次刷新
-                        CellularIconInteractor.proxyStackedSignal.getValue()?.let { it1 ->
-                            renderIcon(Constants.IconSlots.STACKED_MOBILE_ICON, it1)
-                        }
-                        CellularIconInteractor.proxyStandaloneNetType.getValue()?.let { it1 ->
-                            renderIcon(Constants.IconSlots.STACKED_MOBILE_TYPE, it1)
-                        }
-                        CellularIconInteractor.proxySim1Signal.getValue()?.let { it1 ->
-                            renderIcon(Constants.IconSlots.SINGLE_MOBILE_SIM1, it1)
-                        }
-                        CellularIconInteractor.proxySim2Signal.getValue()?.let { it1 ->
-                            renderIcon(Constants.IconSlots.SINGLE_MOBILE_SIM2, it1)
-                        }
+    override fun onRestoreReloadState(state: Any?) {
+        val saved = state as? Map<*, *> ?: return
+        capturedController = saved[RELOAD_CONTROLLER]
+        val viewModel = saved[RELOAD_VIEW_MODEL]
+        val scope = saved[RELOAD_SCOPE]
+        if (viewModel != null && scope != null) capturedMobileHost = MobileHost(viewModel, scope)
+    }
 
-                    }
-                )
-                // 启动刷新图标的 Flow
-                CellularIconInteractor.proxyStackedSignal.collectFlow(coroutineScope) {
-                    renderIcon(Constants.IconSlots.STACKED_MOBILE_ICON, it)
-                }.let { flowJobs.add(it) }
-                CellularIconInteractor.proxyStandaloneNetType.collectFlow(coroutineScope) {
-                    renderIcon(Constants.IconSlots.STACKED_MOBILE_TYPE, it)
-                }.let { flowJobs.add(it) }
-                CellularIconInteractor.proxySim1Signal.collectFlow(coroutineScope) {
-                    renderIcon(Constants.IconSlots.SINGLE_MOBILE_SIM1, it)
-                }.let { flowJobs.add(it) }
-                CellularIconInteractor.proxySim2Signal.collectFlow(coroutineScope) {
-                    renderIcon(Constants.IconSlots.SINGLE_MOBILE_SIM2, it)
-                }.let { flowJobs.add(it) }
-                result(ori)
+    override fun onReloadReady() {
+        mainHandler.post {
+            if (!isActive) return@post
+            if (isRunning) tryStart()
+            if (activeSession == null) capturedController?.let(::hideIcons)
+        }
+    }
+
+    private fun tryStart() {
+        runCatching { startRuntime() }.onFailure {
+            e(it) { "Failed to start stacked mobile icons" }
+            stopRuntime()
+        }
+    }
+
+    // 构造回调和 onStart 可能先后到达；同一启用周期和宿主只绑定一次。
+    private fun startRuntime() {
+        if (!isRunning || !isActive) return
+        val activation = captureActivation()
+        val iconController = capturedController ?: return
+        val host = capturedMobileHost ?: return
+        val current = activeSession
+        if (current?.activation == activation && current.controller === iconController && current.host === host) return
+        if (fldContext?.get(iconController) == null) return
+        val viewModel = host.viewModel
+        val reuseCache = fldReuseCache?.get(viewModel) ?: return
+        val subscriptions = fldMobileSubViewModels?.get(viewModel) ?: return
+        val airplane = fldAirplaneModeInteractor?.get(viewModel)?.let { fldIsAirplaneMode?.get(it) } ?: return
+        val defaultSub = fldInteractor?.get(viewModel)?.let { metGetDefaultDataSubId?.invoke(it) } ?: return
+
+        stopRuntime()
+        val active = ActiveSession(activation, iconController, host)
+        activeSession = active
+        CellularIconInteractor.bind(host.scope, airplane, defaultSub)
+        CellularIconInteractor.start(configFlow) { icons ->
+            if (isCurrentSession(active)) {
+                active.icons = icons
+                refreshIcons(active)
             }
         }
-        // 监听数据的 Flow
-        "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MobileIconsViewModel".toClassOrNull()?.apply {
-            val fldAirplaneModeInteractor = resolve().firstFieldOrNull {
-                name = "airplaneModeInteractor"
-            }?.toTyped<Any>()
-            val fldInteractor = resolve().firstFieldOrNull {
-                name = "interactor"
-            }?.toTyped<Any>()
-            val fldMobileSubViewModels = resolve().firstFieldOrNull {
-                name = "mobileSubViewModels"
-            }?.toTyped<Any>()
-            val fldReuseCache = resolve().firstFieldOrNull {
-                name = "reuseCache"
-            }?.toTyped<ConcurrentHashMap<Int, Any>>()
-            val metGetDefaultDataSubId = "com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconsInteractor".toClassOrNull()?.let {
-                it.resolve().firstMethodOrNull {
-                    name { it1 ->
-                        it1.startsWith("getDefaultDataSubId")
-                    }
-                }?.toTyped<Any>()
+        active.subscriptionsJob = ReadonlyStateFlowCompat<List<Any?>>().of(subscriptions).collectFlow(host.scope) { vms ->
+            mainHandler.post {
+                if (isCurrentSession(active)) {
+                    runCatching { updateSubscriptions(active, reuseCache, vms) }
+                        .onFailure { e(it) { "Failed to update mobile subscriptions" } }
+                }
             }
-            resolve().firstConstructor().hook {
-                val ori = proceed()
-                val coroutineScope = args.firstOrNull { CommonClassUtils.clzCoroutineScope?.isInstance(it) == true }
-                val reuseCache = fldReuseCache?.get(thisObject)
-                val mobileSubViewModels = fldMobileSubViewModels?.get(thisObject)?.let {
-                    ReadonlyStateFlowCompat<List<Any?>>().of(it)
+        }
+        active.configJob = configFlow.collectFlow(host.scope) {
+            mainHandler.post {
+                if (isCurrentSession(active)) {
+                    configFlow.getValue()?.render?.let { configureRenderer(active, it) }
                 }
-                val isAirplaneMode = fldAirplaneModeInteractor?.get(thisObject)?.let {
-                    fldIsAirplaneMode?.get(it)?.let { it1 ->
-                        ReadonlyStateFlowCompat<Boolean>().of(it1)
-                    }
-                }
-                val defaultDataSubId = fldInteractor?.get(thisObject)?.let {
-                    metGetDefaultDataSubId?.invoke(it)?.let { it1 ->
-                        ReadonlyStateFlowCompat<Int>().of(it1)
-                    }
-                }
-                if (
-                    coroutineScope == null || reuseCache == null || mobileSubViewModels == null ||
-                    isAirplaneMode == null || defaultDataSubId == null
-                ) {
-                    return@hook result(ori)
-                }
-                // 初始化 CellularIconInteractor
-                CellularIconInteractor.start(coroutineScope)
-                // CellularIconInteractor 内的全局变量
-                isAirplaneMode.collectFlow(coroutineScope) {
-                    CellularIconInteractor.isAirplaneMode.setValue(it)
-                }.let { flowJobs.add(it) }
-                defaultDataSubId.collectFlow(coroutineScope) {
-                    CellularIconInteractor.defaultDataSubId.setValue(it)
-                }.let { flowJobs.add(it) }
-                // 双卡数据合并规则
-                mobileSubViewModels.collectFlow(coroutineScope) { vms ->
-                    val subIds = vms.mapNotNull {
-                        it?.let { it1 -> fldSubscriptionId?.get(it1) } as? Int
-                    }
-                    d { "subscriptionIdsFlow ${subIds.joinToString(",")} reuseCache ${reuseCache.keys.joinToString(", ")}" }
-                    // 1. 缓存清理：干掉已经被拔出的卡，释放内存
-                    val iterator = simCacheMap.entries.iterator()
-                    while (iterator.hasNext()) {
-                        val entry = iterator.next()
-                        if (!subIds.contains(entry.key)) {
-                            entry.value.destroy() // 取消协程收集任务
-                            iterator.remove()     // 从缓存池移除
-                        }
-                    }
-                    // 2. 缓存创建：为新插入的卡建立独立流水线
-                    subIds.forEach { subId ->
-                        if (!simCacheMap.containsKey(subId)) {
-                            // 通过接口拿到这块新卡的 Interactor
-                            val miuiMobileIconVMImpl = reuseCache[subId]?.let { TripleCompat.getThird(it) } ?: return@forEach
-                            val showName = fldShowName?.get(miuiMobileIconVMImpl) ?: return@forEach
-                            val miuiInteractor = fldIconInteractor?.get(miuiMobileIconVMImpl) ?: return@forEach
-                            val originInteractor = fldOriginIconInteractor?.get(miuiMobileIconVMImpl) ?: return@forEach
-                            simCacheMap[subId] = SimPipelineCache(subId, coroutineScope, showName, miuiInteractor, originInteractor)
-                        }
-                    }
-                    // 3. 动态路由：把缓存池里的数据“接线”到固定的 Proxy 流
-                    val subId1 = subIds.getOrNull(0)
-                    val subId2 = subIds.getOrNull(1)
-
-                    FlowCompat.cancelJob(relaySim1ConnectionInfo)
-                    if (subId1 != null && simCacheMap[subId1] != null) {
-                        val cache1 = simCacheMap[subId1]!!
-                        cache1.simConnectionInfo.collectFlow(coroutineScope) {
-                            CellularIconInteractor.sim1ConnectionInfo.setValue(it)
-                        }.let { relaySim1ConnectionInfo = it }
-                    } else {
-                        CellularIconInteractor.sim1ConnectionInfo.setValue(defSimConnectionInfo)
-                    }
-                    FlowCompat.cancelJob(relaySim2ConnectionInfo)
-                    if (subId2 != null && simCacheMap[subId2] != null) {
-                        val cache2 = simCacheMap[subId2]!!
-                        cache2.simConnectionInfo.collectFlow(coroutineScope) {
-                            CellularIconInteractor.sim2ConnectionInfo.setValue(it)
-                        }?.let { relaySim2ConnectionInfo = it }
-                    } else {
-                        CellularIconInteractor.sim2ConnectionInfo.setValue(defSimConnectionInfo)
-                    }
-                }.let {
-                    flowJobs.add(it)
-                }
-                result(ori)
             }
         }
     }
 
-    private fun updateMobileIcon(iconController: Any, slot: String, newIcon: Icon) {
-        try {
-            val iconList = fldStatusBarIconList?.get(iconController)
-            var holder = metGetIconHolder?.invoke(iconList, 0, slot)
-            if (holder == null) {
-                IconControllerCompat.setIcon(
-                    iconController,
-                    null,
-                    slot,
-                    ResourcesUtils.stat_sys_signal_0
-                )
-                holder = metGetIconHolder?.invoke(iconList, 0, slot)
-            }
+    // 先解除活跃会话，让排队的回调失效，再取消本轮 Job 并隐藏自定义 slot。
+    private fun stopRuntime() {
+        val active = activeSession ?: return
+        activeSession = null
+        HostExecutor.cancel(PRELOAD_TAG)
+        FlowCompat.cancelJob(active.configJob)
+        FlowCompat.cancelJob(active.subscriptionsJob)
+        CellularIconInteractor.unbind()
+        active.pipelines.values.forEach(SimPipelineCache::stop)
+        active.pipelines.clear()
+        hideIcons(active.controller)
+        renderer?.clearRasterCaches()
+    }
 
-            if (holder != null) {
-                val statusBarIcon = fldIcon?.get(holder) ?: return
-                fldPkg?.set(statusBarIcon, BuildConfig.APPLICATION_ID)
-                fldRealIcon?.set(statusBarIcon, newIcon)
-                metHandleSet?.invoke(iconController, slot, holder)
+    private fun isCurrentSession(active: ActiveSession): Boolean =
+        activeSession === active && isCurrentActivation(active.activation)
+
+    // VM 列表决定输出顺序，reuseCache 提供订阅源。同一 subId 换 VM 时也重建 pipeline。
+    private fun updateSubscriptions(active: ActiveSession, reuseCache: Map<Int, Any>, vms: List<Any?>) {
+        active.subIds = vms.mapNotNull { vm -> vm?.let { fldSubscriptionId?.get(it) as? Int } }.take(2)
+        val currentVms = active.subIds.mapNotNull { subId ->
+            reuseCache[subId]?.let { TripleCompat.getThird(it) }?.let { subId to it }
+        }.toMap()
+        val iterator = active.pipelines.iterator()
+        while (iterator.hasNext()) {
+            val (subId, pipeline) = iterator.next()
+            if (pipeline.viewModel !== currentVms[subId]) {
+                pipeline.stop()
+                iterator.remove()
             }
-        } catch (e: Exception) {
-            e(e) { "Failed to update optimized icon for slot: $slot" }
+        }
+        currentVms.forEach { (subId, vm) ->
+            if (active.pipelines.containsKey(subId)) return@forEach
+            val showName = fldShowName?.get(vm) ?: return@forEach
+            val miuiInteractor = fldIconInteractor?.get(vm) ?: return@forEach
+            val originInteractor = fldOriginIconInteractor?.get(vm) ?: return@forEach
+            val pipeline = SimPipelineCache(subId, vm, miuiInteractor)
+            active.pipelines[subId] = pipeline
+            pipeline.start(active.host.scope, showName, originInteractor)
+        }
+        publishSimState(active)
+    }
+
+    private fun publishSimState(active: ActiveSession) {
+        val first = active.subIds.getOrNull(0)?.let(active.pipelines::get)
+        val second = active.subIds.getOrNull(1)?.let(active.pipelines::get)
+        CellularIconInteractor.updateSims(
+            first?.info ?: defSimConnectionInfo,
+            second?.info ?: defSimConnectionInfo,
+            first?.wifiFlow ?: second?.wifiFlow,
+        )
+    }
+
+    // 后台准备独立渲染器，主线程核对会话和配置后用该会话的最新状态重画。
+    private fun configureRenderer(active: ActiveSession, config: StackedMobileConfig.Render) {
+        if (!isCurrentSession(active)) return
+        if (renderer?.config == config) {
+            HostExecutor.cancel(PRELOAD_TAG)
+            active.pendingConfig = null
+            refreshIcons(active)
+            return
+        }
+        if (active.pendingConfig == config) return
+        val context = fldContext?.get(active.controller)?.applicationContext ?: return
+        active.pendingConfig = config
+        HostExecutor.execute(
+            tag = PRELOAD_TAG,
+            backgroundTask = { runCatching { prepareRenderer(context, config) } },
+            onResult = { result ->
+                if (isCurrentSession(active) && active.pendingConfig == config) {
+                    active.pendingConfig = null
+                    val latest = configFlow.getValue()?.render
+                    if (latest == config) {
+                        result.onSuccess { renderer = it }
+                            .onFailure { e(it) { "Failed to prepare mobile signal icons" } }
+                        refreshIcons(active)
+                    } else if (latest != null) {
+                        configureRenderer(active, latest)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun prepareRenderer(context: Context, config: StackedMobileConfig.Render): CellularIconRenderEngine {
+        val singleSvg = readCustomSvg(config.singleSvgStyle, Constants.REMOTE_FILE_STACKED_SIGNAL_SINGLE)
+        val stackedSvg = readCustomSvg(config.stackedSvgStyle, Constants.REMOTE_FILE_STACKED_SIGNAL_STACKED)
+        if (config.typeFontMode == 1 && config.fontPath.isNotBlank() && config.fontPath != defFontPath) {
+            val font = runCatching { module.openRemoteFile(Constants.REMOTE_FILE_STACKED_MOBILE_TYPE_FONT) }
+                .onFailure { e(it) { "Failed to open custom mobile type font" } }.getOrNull()
+            if (font != null) {
+                return font.use {
+                    CellularIconRenderEngine.prepare(context, status_bar_icon_height, config, it, singleSvg, stackedSvg)
+                }
+            }
+        }
+        return CellularIconRenderEngine.prepare(context, status_bar_icon_height, config, null, singleSvg, stackedSvg)
+    }
+
+    private fun readCustomSvg(style: Int, name: String): String? {
+        if (style == 0 || style == 1 || style == 3) return null
+        return runCatching {
+            module.openRemoteFile(name).use { fd ->
+                FileInputStream(fd.fileDescriptor).bufferedReader().use { it.readText() }
+            }
+        }.getOrNull()
+    }
+
+    private fun refreshIcons(active: ActiveSession) {
+        val iconController = active.controller
+        val context = fldContext?.get(iconController) ?: return
+        val current = active.icons ?: return
+        val states = listOf(current.stacked, current.standaloneType, current.sim1, current.sim2)
+        slots.forEachIndexed { index, slot ->
+            runCatching {
+                val icon = renderer?.getIcon(context, states[index])
+                val visible = icon != null && updateMobileIcon(iconController, slot, icon)
+                IconControllerCompat.setIconVisibility(iconController, slot, visible)
+            }.onFailure { e(it) { "Failed to refresh mobile icon for slot: $slot" } }
         }
     }
 
-    class SimPipelineCache(
-        val subId: Int,
-        coroutineScope: Any,
-        mobileTypeNameFlow: Any,
-        miuiInteractor: Any,
-        originInteractor: Any,
-    ) {
-        val simConnectionInfo = MutableStateFlowCompat(defSimConnectionInfo)
+    private fun hideIcons(iconController: Any) {
+        slots.forEach { slot ->
+            runCatching { IconControllerCompat.setIconVisibility(iconController, slot, false) }
+                .onFailure { e(it) { "Failed to hide mobile icon for slot: $slot" } }
+        }
+    }
 
+    // 仅写入模块自己的 slot。先确保 holder 已创建，再设置实际图标并通知宿主更新。
+    private fun updateMobileIcon(iconController: Any, slot: String, newIcon: Icon): Boolean {
+        val iconList = fldStatusBarIconList?.get(iconController) ?: return false
+        var holder = metGetIconHolder?.invoke(iconList, 0, slot)
+        if (holder == null) {
+            IconControllerCompat.setIcon(iconController, null, slot, ResourcesUtils.stat_sys_signal_0)
+            holder = metGetIconHolder?.invoke(iconList, 0, slot) ?: return false
+        }
+        val statusBarIcon = fldIcon?.get(holder) ?: return false
+        val realIcon = fldRealIcon ?: return false
+        val handleSet = metHandleSet ?: return false
+        fldPkg?.set(statusBarIcon, BuildConfig.APPLICATION_ID)
+        realIcon.set(statusBarIcon, newIcon)
+        handleSet.invoke(iconController, slot, holder)
+        return true
+    }
+
+    // 绑定一张卡的宿主 VM，保留各原始 Flow 的最新值并生成连接快照。
+    private class SimPipelineCache(val subId: Int, val viewModel: Any, miuiInteractor: Any) {
+        val wifiFlow = fldWifiAvailable?.get(miuiInteractor)
         private val jobs = mutableListOf<Any?>()
+        private var networkType = ""
+        private var signalLevel: SignalLevel? = null
+        private var isInService = false
+        private var isRoaming = false
+        private var isDataConnected = false
 
-        init {
-            // CellularIconInteractor 内的全局变量
-            val wifiAvailable = fldWifiAvailable?.get(miuiInteractor)?.let { ReadonlyStateFlowCompat<Boolean>().of(it) }
-            wifiAvailable?.collectFlow(coroutineScope) {
-                CellularIconInteractor.isWifiAvailable.setValue(it)
-            }?.let { jobs.add(it) }
-            // 组装 SimConnectionInfo
-            val mobileTypeName = mobileTypeNameFlow.let { ReadonlyStateFlowCompat<String>().of(it) }
-            val signalLevelIcon = metGetSignalLevelIcon?.invoke(originInteractor)?.let { ReadonlyStateFlowCompat<Any?>().of(it) }
-            val isDataConnected = metIsDataConnected?.invoke(originInteractor)?.let { ReadonlyStateFlowCompat<Boolean>().of(it) }
-            val isInService = metIsInService?.invoke(originInteractor)?.let { ReadonlyStateFlowCompat<Boolean>().of(it) }
-            val isRoaming = metIsRoaming?.invoke(originInteractor)?.let { ReadonlyStateFlowCompat<Boolean>().of(it) }
-            if (signalLevelIcon != null && isDataConnected != null && isInService != null && isRoaming != null) {
-                FlowCompat.combineFlows(
-                    scope = coroutineScope,
-                    src1 = mobileTypeName,  defValue1 = "",
-                    src2 = signalLevelIcon, defValue2 = null,
-                    src3 = isDataConnected, defValue3 = false,
-                    src4 = isInService,     defValue4 = false,
-                    src5 = isRoaming,       defValue5 = false,
-                    dst = simConnectionInfo
-                ) { typeName, signalIconModel, connected, inService, roaming ->
-                    val signalLevel: SignalLevel
-                    if (signalIconModel == null || clzSignalIconModelCellular?.isInstance(signalIconModel) != true) {
-                        signalLevel = SignalLevel.NO_SERVICE
-                    } else if (!inService) {
-                        signalLevel = SignalLevel.NO_SERVICE
-                    } else {
-                        val levelNow = fldLevel?.get(signalIconModel)
-                        val levelAll = fldNumberOfLevels?.get(signalIconModel)
-                        signalLevel = if (levelNow == null || levelAll == null) {
-                            SignalLevel.NO_SERVICE
-                        } else if (levelNow <= 0 || levelAll <= 0) {
-                            SignalLevel(0)
-                        } else if (levelNow >= levelAll) {
-                            SignalLevel(4)
-                        } else {
-                            SignalLevel(
-                                ((levelNow * SignalLevel.MAX_LEVEL.value) / levelAll.toFloat()).roundToInt()
-                            )
-                        }
+        val info: SimConnectionInfo
+            get() {
+                val level = signalLevel ?: return defSimConnectionInfo
+                return SimConnectionInfo(
+                    subId = subId,
+                    signalLevel = if (isInService) level else SignalLevel.NO_SERVICE,
+                    networkType = networkType,
+                    isRoaming = isRoaming,
+                    isDataConnected = isDataConnected,
+                )
+            }
+
+        fun start(scope: Any, showName: Any, originInteractor: Any) {
+            observe<String>(scope, showName) { networkType = it }
+            observe<Any?>(scope, metGetSignalLevelIcon?.invoke(originInteractor)) { signalLevel = readSignalLevel(it) }
+            observe<Boolean>(scope, metIsDataConnected?.invoke(originInteractor)) { isDataConnected = it }
+            observe<Boolean>(scope, metIsInService?.invoke(originInteractor)) { isInService = it }
+            observe<Boolean>(scope, metIsRoaming?.invoke(originInteractor)) { isRoaming = it }
+        }
+
+        fun stop() {
+            jobs.forEach(FlowCompat::cancelJob)
+            jobs.clear()
+        }
+
+        private fun <T> observe(scope: Any, source: Any?, update: (T) -> Unit) {
+            if (source == null) return
+            jobs += ReadonlyStateFlowCompat<T>().of(source).collectFlow(scope) { value ->
+                mainHandler.post {
+                    val active = activeSession ?: return@post
+                    if (isCurrentSession(active) && active.pipelines[subId] === this) {
+                        update(value)
+                        publishSimState(active)
                     }
-                    SimConnectionInfo(
-                        subId = subId,
-                        signalLevel = signalLevel,
-                        networkType = typeName,
-                        isRoaming = roaming,
-                        isDataConnected = connected
-                    )
-                }.let { jobs.addAll(it) }
+                }
             }
         }
 
-        fun destroy() {
-            jobs.forEach { job ->
-                FlowCompat.cancelJob(job)
+        private fun readSignalLevel(model: Any?): SignalLevel {
+            if (clzSignalIconModelCellular?.isInstance(model) != true) return SignalLevel.NO_SERVICE
+            val level = fldLevel?.get(model) ?: return SignalLevel.NO_SERVICE
+            val levels = fldNumberOfLevels?.get(model) ?: return SignalLevel.NO_SERVICE
+            return when {
+                level <= 0 || levels <= 0 -> SignalLevel(0)
+                level >= levels -> SignalLevel.MAX_LEVEL
+                else -> SignalLevel(((level * SignalLevel.MAX_LEVEL.value) / levels.toFloat()).roundToInt())
             }
-            jobs.clear()
         }
     }
 }

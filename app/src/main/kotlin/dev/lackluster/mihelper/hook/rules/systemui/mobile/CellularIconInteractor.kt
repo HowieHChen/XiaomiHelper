@@ -1,120 +1,152 @@
 package dev.lackluster.mihelper.hook.rules.systemui.mobile
 
-import dev.lackluster.mihelper.data.preference.Preferences
+import android.os.Handler
+import android.os.Looper
 import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat
-import dev.lackluster.mihelper.hook.rules.systemui.compat.MutableStateFlowCompat
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat.collectFlow
+import dev.lackluster.mihelper.hook.rules.systemui.compat.IStateFlowCompat
+import dev.lackluster.mihelper.hook.rules.systemui.compat.ReadonlyStateFlowCompat
 
-object CellularIconInteractor {
-    private var isStarted = false
+internal object CellularIconInteractor {
+    data class Icons(
+        val stacked: CellularIconState,
+        val standaloneType: CellularIconState,
+        val sim1: CellularIconState,
+        val sim2: CellularIconState,
+    )
 
-    private val showStackedSignal by lazy { Preferences.SystemUI.StatusBar.StackedMobile.STACKED_MOBILE_ICON.get() != 4 }
-    private val showStandaloneType by lazy { Preferences.SystemUI.StatusBar.StackedMobile.STACKED_MOBILE_TYPE.get() != 4 }
-    private val showSingleSignalSIM1 by lazy { Preferences.SystemUI.StatusBar.StackedMobile.SINGLE_MOBILE_SIM1.get() in 1..3 }
-    private val showSingleSignalSIM2 by lazy { Preferences.SystemUI.StatusBar.StackedMobile.SINGLE_MOBILE_SIM2.get() in 1..3 }
+    private data class Binding(val scope: Any, val airplaneMode: Any, val defaultDataSubId: Any)
 
-    private val hideStandaloneTypeWhenDisconnect by Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_HIDE_WHEN_DISCONNECT.lazyGet()
-    private val hideStandaloneTypeWhenWifi by Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_HIDE_WHEN_WIFI.lazyGet()
-    private val showTypeOnStackedSignal by Preferences.SystemUI.StatusBar.StackedMobile.SMALL_TYPE_SHOW_ON_STACKED.lazyGet()
-    private val showTypeOnSingleSignal by Preferences.SystemUI.StatusBar.StackedMobile.SMALL_TYPE_SHOW_ON_SINGLE.lazyGet()
-    private val showRoamingOnSmallType by Preferences.SystemUI.StatusBar.StackedMobile.SMALL_TYPE_SHOW_ROAMING.lazyGet()
+    private class Run(val onChanged: (Icons) -> Unit) {
+        val jobs = mutableListOf<Any?>()
+        var wifiJob: Any? = null
+        var wifiSource: Any? = null
+        var wifiAvailable = false
+        var airplaneMode: Boolean? = null
+        var defaultDataSubId: Int? = null
+        var behavior: StackedMobileConfig.Behavior? = null
+        var sim1 = defSimConnectionInfo
+        var sim2 = defSimConnectionInfo
+        var lastIcons: Icons? = null
+    }
 
-    val jobs = mutableListOf<Any?>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var binding: Binding? = null
+    private var run: Run? = null
 
-    val isWifiAvailable = MutableStateFlowCompat(false)
-    val isAirplaneMode = MutableStateFlowCompat(false)
-    val defaultDataSubId = MutableStateFlowCompat(-1)
+    // Lifecycle and state updates run on the main thread.
+    fun bind(scope: Any, airplaneMode: Any, defaultDataSubId: Any) {
+        val previous = binding
+        if (previous?.scope === scope && previous.airplaneMode === airplaneMode &&
+            previous.defaultDataSubId === defaultDataSubId
+        ) return
+        stop()
+        binding = Binding(scope, airplaneMode, defaultDataSubId)
+    }
 
-    val sim1ConnectionInfo = MutableStateFlowCompat(defSimConnectionInfo)
-    val sim2ConnectionInfo = MutableStateFlowCompat(defSimConnectionInfo)
+    // 每次启用创建新的 Run。已排队的收集回调通过 Run 的实例身份识别自己是否仍有效。
+    fun start(configFlow: IStateFlowCompat<StackedMobileConfig>, onChanged: (Icons) -> Unit) {
+        val sources = binding ?: return
+        if (run != null) return
+        val current = Run(onChanged)
+        run = current
+        current.jobs += collect(current, sources.scope, configFlow) { current.behavior = it.behavior }
+        current.jobs += collect(
+            current, sources.scope, ReadonlyStateFlowCompat<Boolean>().of(sources.airplaneMode)
+        ) { current.airplaneMode = it }
+        current.jobs += collect(
+            current, sources.scope, ReadonlyStateFlowCompat<Int>().of(sources.defaultDataSubId)
+        ) { current.defaultDataSubId = it }
+    }
 
-    val proxySim1Signal = MutableStateFlowCompat<CellularIconState>(CellularIconState.None)
-    val proxySim2Signal = MutableStateFlowCompat<CellularIconState>(CellularIconState.None)
-    val proxyStackedSignal = MutableStateFlowCompat<CellularIconState>(CellularIconState.None)
-    val proxyStandaloneNetType = MutableStateFlowCompat<CellularIconState>(CellularIconState.None)
-
-    fun start(coroutineScope: Any) {
-        if (isStarted) return
-        isStarted = true
-        FlowCompat.combineFlows(
-            scope = coroutineScope,
-            src1 = sim1ConnectionInfo,  defValue1 = defSimConnectionInfo,
-            src2 = sim2ConnectionInfo,  defValue2 = defSimConnectionInfo,
-            src3 = isAirplaneMode,      defValue3 = false,
-            src4 = defaultDataSubId,    defValue4 = -1,
-            dst = proxyStackedSignal,
-        ) { sim1, sim2, airplane, defDataSubId ->
-            if (!showStackedSignal) {
-                CellularIconState.None
-            } else if (airplane || (sim1.signalLevel.isAbsent && sim2.signalLevel.isAbsent)) {
-                CellularIconState.None
-            } else if (sim1.signalLevel.isAbsent) {
-                sim2.toSingleSignal(showTypeOnStackedSignal, showRoamingOnSmallType)
-            } else if (sim2.signalLevel.isAbsent) {
-                sim1.toSingleSignal(showTypeOnStackedSignal, showRoamingOnSmallType)
+    // 一次更新两卡快照。Wi-Fi 可用性只收集一个宿主源，换源时取消旧收集。
+    fun updateSims(sim1: SimConnectionInfo, sim2: SimConnectionInfo, wifiFlow: Any?) {
+        val current = run ?: return
+        current.sim1 = sim1
+        current.sim2 = sim2
+        if (current.wifiSource !== wifiFlow) {
+            FlowCompat.cancelJob(current.wifiJob)
+            current.wifiSource = wifiFlow
+            current.wifiJob = null
+            if (wifiFlow == null) {
+                current.wifiAvailable = false
             } else {
-                createDualStackedSignal(sim1, sim2, defDataSubId, showTypeOnStackedSignal, showRoamingOnSmallType)
+                current.wifiJob = ReadonlyStateFlowCompat<Boolean>().of(wifiFlow).collectFlow(binding?.scope) { available ->
+                    mainHandler.post {
+                        if (run === current && current.wifiSource === wifiFlow) {
+                            current.wifiAvailable = available
+                            publish(current)
+                        }
+                    }
+                }
             }
-        }.let { jobs.addAll(it) }
-        FlowCompat.combineFlows(
-            scope = coroutineScope,
-            src1 = sim1ConnectionInfo,  defValue1 = defSimConnectionInfo,
-            src2 = sim2ConnectionInfo,  defValue2 = defSimConnectionInfo,
-            src3 = isAirplaneMode,      defValue3 = false,
-            src4 = isWifiAvailable,     defValue4 = false,
-            src5 = defaultDataSubId,    defValue5 = -1,
-            dst = proxyStandaloneNetType,
-        ) { sim1, sim2, airplane, wifi, defDataSubId ->
-            if (!showStandaloneType) {
-                return@combineFlows CellularIconState.None
+        }
+        publish(current)
+    }
+
+    fun stop() {
+        val current = run ?: return
+        run = null
+        current.jobs.forEach(FlowCompat::cancelJob)
+        FlowCompat.cancelJob(current.wifiJob)
+    }
+
+    fun unbind() {
+        stop()
+        binding = null
+    }
+
+    private fun <T> collect(current: Run, scope: Any, flow: IStateFlowCompat<T>, update: (T) -> Unit): Any? {
+        return flow.collectFlow(scope) { value ->
+            mainHandler.post {
+                if (run === current) {
+                    update(value)
+                    publish(current)
+                }
             }
-            if (airplane || (sim1.signalLevel.isAbsent && sim2.signalLevel.isAbsent)) {
-                return@combineFlows CellularIconState.None
-            }
-            if (wifi && hideStandaloneTypeWhenWifi) {
-                return@combineFlows CellularIconState.None
-            }
-            val dataInfo = when (defDataSubId) {
-                sim1.subId -> sim1
-                sim2.subId -> sim2
-                else -> null
-            }
-            if (dataInfo == null || dataInfo.networkType.isBlank()) {
-                return@combineFlows CellularIconState.None
-            }
-            if (!dataInfo.isDataConnected && hideStandaloneTypeWhenDisconnect) {
-                return@combineFlows CellularIconState.None
-            }
-            return@combineFlows CellularIconState.StandaloneNetType(dataInfo.networkType)
-        }.let { jobs.addAll(it) }
-        FlowCompat.combineFlows(
-            scope = coroutineScope,
-            src1 = sim1ConnectionInfo,  defValue1 = defSimConnectionInfo,
-            src2 = isAirplaneMode,      defValue2 = false,
-            dst = proxySim1Signal
-        ) { sim, airplane ->
-            if (!showSingleSignalSIM1) {
-                CellularIconState.None
-            } else if (airplane || sim.signalLevel.isAbsent) {
-                CellularIconState.None
-            } else {
-                sim.toSingleSignal(showTypeOnSingleSignal)
-            }
-        }.let { jobs.addAll(it) }
-        FlowCompat.combineFlows(
-            scope = coroutineScope,
-            src1 = sim2ConnectionInfo,  defValue1 = defSimConnectionInfo,
-            src2 = isAirplaneMode,      defValue2 = false,
-            dst = proxySim2Signal
-        ) { sim, airplane ->
-            if (!showSingleSignalSIM2) {
-                CellularIconState.None
-            } else if (airplane || sim.signalLevel.isAbsent) {
-                CellularIconState.None
-            } else {
-                sim.toSingleSignal(showTypeOnSingleSignal)
-            }
-        }.let { jobs.addAll(it) }
+        }
+    }
+
+    // 全局输入收到首值后，从同一份 SIM 和偏好状态计算四个 slot。
+    private fun publish(current: Run) {
+        val behavior = current.behavior ?: return
+        val airplane = current.airplaneMode ?: return
+        val dataSubId = current.defaultDataSubId ?: return
+        val sim1 = current.sim1
+        val sim2 = current.sim2
+        val none = CellularIconState.None
+
+        val stacked = when {
+            airplane || !behavior.showStackedSignal -> none
+            sim1.signalLevel.isAbsent && sim2.signalLevel.isAbsent -> none
+            sim1.signalLevel.isAbsent -> sim2.toSingleSignal(behavior.showTypeOnStackedSignal, behavior.showRoamingOnSmallType)
+            sim2.signalLevel.isAbsent -> sim1.toSingleSignal(behavior.showTypeOnStackedSignal, behavior.showRoamingOnSmallType)
+            else -> createDualStackedSignal(
+                sim1, sim2, dataSubId, behavior.showTypeOnStackedSignal, behavior.showRoamingOnSmallType
+            )
+        }
+        val dataSim = when (dataSubId) {
+            sim1.subId -> sim1
+            sim2.subId -> sim2
+            else -> defSimConnectionInfo
+        }
+        val standalone = if (
+            !airplane && behavior.showStandaloneType && !dataSim.signalLevel.isAbsent &&
+            dataSim.networkType.isNotBlank() && (!current.wifiAvailable || !behavior.hideStandaloneTypeWhenWifi) &&
+            (dataSim.isDataConnected || !behavior.hideStandaloneTypeWhenDisconnect)
+        ) CellularIconState.StandaloneNetType(dataSim.networkType) else none
+        val icons = Icons(
+            stacked = stacked,
+            standaloneType = standalone,
+            sim1 = if (!airplane && behavior.showSingleSignalSim1 && !sim1.signalLevel.isAbsent) {
+                sim1.toSingleSignal(behavior.showTypeOnSingleSignal)
+            } else none,
+            sim2 = if (!airplane && behavior.showSingleSignalSim2 && !sim2.signalLevel.isAbsent) {
+                sim2.toSingleSignal(behavior.showTypeOnSingleSignal)
+            } else none,
+        )
+        if (icons == current.lastIcons) return
+        current.lastIcons = icons
+        current.onChanged(icons)
     }
 }

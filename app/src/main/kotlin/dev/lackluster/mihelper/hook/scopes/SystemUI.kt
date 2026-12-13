@@ -33,6 +33,7 @@ import dev.lackluster.mihelper.hook.rules.systemui.statusbar.IgnoreSysIconSettin
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.LeftContainer
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.MiuiClock
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.MiuiClockFontWeight
+import dev.lackluster.mihelper.hook.rules.systemui.statusbar.NetworkSpeed
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.NotificationMaxNumber
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.RegionSampling
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.StatusBarTapGesture
@@ -84,7 +85,7 @@ object SystemUI : BaseHooker() {
         attach(CompoundIcon)
         attach(MiuiClock)
         attach(MiuiClockFontWeight)
-//        attach(NetworkSpeed)
+        attach(NetworkSpeed)
         attach(NotificationMaxNumber)
         attach(StackedMobileIcon)
 //        attach(RegionSampling)

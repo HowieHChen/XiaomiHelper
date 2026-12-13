@@ -154,7 +154,7 @@ object CellularTypeIcon : BaseHooker() {
             Preferences.SystemUI.StatusBar.IconDetail.CUSTOM_CELLULAR_TYPE_LIST.observe {
                 typeCustom = it
                 if (typeCustom && typeCustomVal.isNotBlank()) {
-                    val typeList = typeCustomVal.split(',')
+                    val typeList = typeCustomVal.split(',', ' ', '，')
                     if (typeList.size == 1 && typeList[0].isNotBlank()) {
                         typeCustomMap.setValue(List(15) { typeList[0] })
                     } else if (typeList.size == 15) {
@@ -169,7 +169,7 @@ object CellularTypeIcon : BaseHooker() {
             Preferences.SystemUI.StatusBar.IconDetail.CELLULAR_TYPE_LIST_VAL.observe {
                 typeCustomVal = it
                 if (typeCustom && typeCustomVal.isNotBlank()) {
-                    val typeList = typeCustomVal.split(',')
+                    val typeList = typeCustomVal.split(',', ' ', '，')
                     if (typeList.size == 1 && typeList[0].isNotBlank()) {
                         typeCustomMap.setValue(List(15) { typeList[0] })
                     } else if (typeList.size == 15) {
@@ -237,7 +237,7 @@ object CellularTypeIcon : BaseHooker() {
                 val ori = proceed()
                 showMobileDataTypeSingle?.set(ori, typeSingle.getValue())
                 if (typeCustom && typeCustomVal.isNotBlank()) {
-                    val typeList = typeCustomVal.split(',')
+                    val typeList = typeCustomVal.split(',', ' ', '，')
                     if (typeList.size == 1 && typeList[0].isNotBlank()) {
                         mobileTypeName?.set(
                             ori,
