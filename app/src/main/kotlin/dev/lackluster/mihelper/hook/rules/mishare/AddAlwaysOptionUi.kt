@@ -117,10 +117,17 @@ object AddAlwaysOptionUi : BaseHooker() {
                     it.parameterTypes[0] == Int::class.javaPrimitiveType
             }?.hook {
                 val state = getArg(0) as? Int
-                if (state != 2) {
-                    MiShareState.setAlwaysSelected(MiShareState.appContext(classLoader), false)
+                val context = MiShareState.appContext(classLoader)
+                if (state == 1 && MiShareState.isAlwaysSelected(context)) {
+                    // 断网、服务重启等系统自动降级时保持“所有人（始终）”
+                    MLog.i { "Keep always option, skip switch status 1" }
+                    result(null)
+                } else {
+                    if (state != 2) {
+                        MiShareState.setAlwaysSelected(context, false)
+                    }
+                    result(proceed())
                 }
-                result(proceed())
             }
         } ?: MLog.w { "MiShare switch helper not found" }
 

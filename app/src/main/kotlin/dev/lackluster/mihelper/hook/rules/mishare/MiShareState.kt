@@ -8,6 +8,8 @@ internal object MiShareState {
     const val SELECTED_KEY = "mishare_switch_always_selected"
     const val SWITCH_STATUS_KEY = "mishare_switch_status"
     const val PREFERENCE_KEY = "pref_key_enable_xiaomi_transfer_lyra"
+    const val ACTION_CHANGE_SWITCH_STATUS = "com.miui.mishare.action.change_switch_status"
+    const val EXTRA_SWITCH_STATE = "mishare_switch_state"
     const val SAME_ACCOUNT_VALUE = "receive_same_account"
     const val ALL_DEVICE_VALUE = "receive_all_device"
     const val ALWAYS_VALUE = "receive_all_device_always"
@@ -18,6 +20,15 @@ internal object MiShareState {
         return runCatching {
             Settings.System.getInt(context.contentResolver, SWITCH_STATUS_KEY, -1)
         }.getOrDefault(-1)
+    }
+
+    fun setSwitchStatus(context: Context?, status: Int) {
+        if (context == null) return
+        runCatching {
+            Settings.System.putInt(context.contentResolver, SWITCH_STATUS_KEY, status)
+        }.onFailure {
+            MLog.w { "Failed to write $SWITCH_STATUS_KEY: ${it.message}" }
+        }
     }
 
     fun isAlwaysSelected(context: Context?): Boolean {
