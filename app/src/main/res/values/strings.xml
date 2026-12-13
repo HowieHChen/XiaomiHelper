@@ -523,6 +523,10 @@
     <string name="others_intent_resolver_rerank_toast_index_exist">Index %1$d is already occupied by app %2$s</string>
     <string name="ui_title_others_mimirror" translatable="false">@string/scope_mi_mirror</string>
     <string name="others_mimirror_all_app">All apps can be opened on another device</string>
+    <string name="ui_title_others_mishare" translatable="false">@string/scope_mi_share</string>
+    <string name="others_mishare_add_always_option">Add "From anyone (always)" option</string>
+    <string name="others_mishare_add_always_option_tips">Adds a "From anyone (always)" receiving option to Xiaomi Share; it stays on until manually turned off.</string>
+    <string name="main_others_group">Other apps</string>
     <string name="ui_title_others_search" translatable="false">@string/scope_search</string>
     <string name="others_search_more_search_engines">Add more search engine options</string>
     <string name="others_search_more_search_engines_tips">Add Bing and Google to Search Engine Options</string>

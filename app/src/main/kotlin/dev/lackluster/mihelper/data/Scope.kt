@@ -14,6 +14,7 @@ object Scope {
     const val MI_AI = "com.miui.voiceassist"
     const val MI_INTENT_RESOLVER = "com.android.intentresolver"
     const val MI_LINK = "com.milink.service"
+    const val MI_SHARE = "com.miui.mishare.connectivity"
     const val MI_SETTINGS = "com.xiaomi.misettings"
     const val MI_TRUST = "com.xiaomi.trustservice"
     const val MI_MIRROR = "com.xiaomi.mirror"
