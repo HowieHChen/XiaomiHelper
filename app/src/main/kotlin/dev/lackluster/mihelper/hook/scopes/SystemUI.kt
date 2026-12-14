@@ -19,6 +19,7 @@ import dev.lackluster.mihelper.hook.rules.systemui.notif.NotifFreeform
 import dev.lackluster.mihelper.hook.rules.systemui.notif.NotifWhitelist
 import dev.lackluster.mihelper.hook.rules.systemui.notif.SuppressFold
 import dev.lackluster.mihelper.hook.rules.systemui.plugin.PluginFactory
+import dev.lackluster.mihelper.hook.rules.systemui.statusbar.BatteryIndicator
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.BatteryIndicatorStyle
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.CellularIcon
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.CellularTypeIcon
@@ -72,7 +73,7 @@ object SystemUI : BaseHooker() {
         attach(PinAppNotifications)
         attach(SuppressFold)
 
-//        attach(BatteryIndicator)
+        attach(BatteryIndicator)
         attach(BatteryIndicatorStyle)
         attach(CellularIcon)
         attach(CellularTypeIcon)

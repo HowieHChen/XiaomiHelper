@@ -41,38 +41,64 @@ import dev.lackluster.mihelper.data.Constants.BatteryIndicator.TAG_POSITION_CONT
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiBatteryMeterView
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
-import dev.lackluster.mihelper.hook.utils.extraOf
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.toTyped
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 
 object BatteryIndicatorStyle : BaseHooker() {
     override val supportsHotReload: Boolean = true
-    override val supportsRuntimeToggle: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
 
-    private var View.nowStyle by extraOf<Int>("KEY_STYLE")
-    private var View.realStyle by extraOf<Int>("KEY_STYLE_REAL")
+    private data class Config(val statusBarStyle: Int, val controlCenterStyle: Int)
+    private data class ViewStyle(val selectedStyle: Int, val realStyle: Int)
 
-    @Volatile
-    private var batteryStyleBar = 0
-    @Volatile
-    private var batteryStyleCC = 0
+    private lateinit var config: Config
+    private val viewStyles = WeakHashMap<View, ViewStyle>()
 
     override fun onInit() {
-        registerDisposeCleanup(
-            Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_BAR.observe {
-                batteryStyleBar = it
-                updateSelfState(batteryStyleBar != STYLE_DEFAULT || batteryStyleCC != STYLE_DEFAULT)
-            }
-        )
-        registerDisposeCleanup(
-            Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_CC.observe {
-                batteryStyleCC = it
-                updateSelfState(batteryStyleBar != STYLE_DEFAULT || batteryStyleCC != STYLE_DEFAULT)
-            }
+        if (!::config.isInitialized) {
+            config = Config(
+                Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_BAR.get(),
+                Preferences.SystemUI.StatusBar.IconDetail.BATTERY_STYLE_CC.get(),
+            )
+        }
+        updateSelfState(config.statusBarStyle != STYLE_DEFAULT || config.controlCenterStyle != STYLE_DEFAULT)
+    }
+
+    override fun onSaveReloadState(): Any {
+        val views = synchronized(viewStyles) {
+            ArrayList(viewStyles.map { (view, style) ->
+                arrayListOf(WeakReference(view), style.selectedStyle, style.realStyle)
+            })
+        }
+        // 热重载沿用本次 SystemUI 启动时的偏好，现有 View 保留已经应用的布局。
+        return hashMapOf(
+            "STATUS_BAR_BATTERY_STYLE" to config.statusBarStyle,
+            "CONTROL_CENTER_BAR_STYLE" to config.controlCenterStyle,
+            "VIEWS" to views,
         )
     }
 
+    override fun onRestoreReloadState(state: Any?) {
+        val snapshot = state as? Map<*, *> ?: return
+        val statusBarStyle = snapshot["STATUS_BAR_BATTERY_STYLE"] as? Int ?: return
+        val controlCenterStyle = snapshot["CONTROL_CENTER_BAR_STYLE"] as? Int ?: return
+        config = Config(statusBarStyle, controlCenterStyle)
+        val views = snapshot["VIEWS"] as? List<*> ?: return
+        synchronized(viewStyles) {
+            views.forEach { entry ->
+                val row = entry as? List<*> ?: return@forEach
+                val view = (row.getOrNull(0) as? WeakReference<*>)?.get() as? View ?: return@forEach
+                val selectedStyle = row.getOrNull(1) as? Int ?: return@forEach
+                val realStyle = row.getOrNull(2) as? Int ?: return@forEach
+                viewStyles[view] = ViewStyle(selectedStyle, realStyle)
+            }
+        }
+    }
+
     override fun onStart() {
+        val activation = captureActivation()
         clzMiuiBatteryMeterView?.apply {
             val mLayoutFromTag = resolve().firstFieldOrNull {
                 name = "mLayoutFromTag"
@@ -88,26 +114,16 @@ object BatteryIndicatorStyle : BaseHooker() {
             }?.toTyped<Boolean>()
             resolve().firstMethodOrNull {
                 name = "setLayoutFromTag"
-            }?.hook {
+            }?.hook(id = "battery-indicator-style.set-layout-from-tag") {
                 val ori = proceed()
-                val style: Int
-                val allowLineStyle: Boolean
                 val view = thisObject as? View ?: return@hook result(ori)
-                val position = mLayoutFromTag?.get(thisObject)
-                when (position) {
-                    TAG_POSITION_CONTROL_CENTER -> {
-                        style = batteryStyleCC
-                        allowLineStyle = false
-                    }
-                    else -> {
-                        style = batteryStyleBar
-                        allowLineStyle = true
-                    }
-                }
-                val realStyle = mapToRealStyle(style, allowLineStyle)
+                val isControlCenter = mLayoutFromTag?.get(view) == TAG_POSITION_CONTROL_CENTER
+                val style = if (isControlCenter) config.controlCenterStyle else config.statusBarStyle
                 if (style != STYLE_DEFAULT) {
-                    view.nowStyle = style
-                    view.realStyle = realStyle
+                    synchronized(viewStyles) {
+                        if (!isCurrentActivation(activation)) return@hook result(ori)
+                        viewStyles[view] = ViewStyle(style, mapToRealStyle(style, !isControlCenter))
+                    }
                 }
                 if (style == STYLE_TEXT_ONLY) {
                     val batteryDigitalView = mBatteryDigitalView?.get(thisObject)
@@ -138,32 +154,31 @@ object BatteryIndicatorStyle : BaseHooker() {
                     }
                 }
                 if (style == STYLE_HIDDEN) {
-                    (thisObject as? View)?.visibility = View.GONE
+                    view.visibility = View.GONE
                 }
                 result(ori)
             }
             resolve().firstMethodOrNull {
                 name = "onBatteryStyleChanged"
-            }?.hook {
+            }?.hook(id = "battery-indicator-style.on-battery-style-changed") {
                 val view = thisObject as? View ?: return@hook result(proceed())
+                val style = synchronized(viewStyles) { viewStyles[view] } ?: return@hook result(proceed())
                 val newArgs = args.toTypedArray()
-                val realStyle = view.realStyle
-                if (realStyle != null) {
-                    newArgs[0] = realStyle
-                }
-                if (view.nowStyle == STYLE_TEXT_ONLY) {
+                newArgs[0] = style.realStyle
+                if (style.selectedStyle == STYLE_TEXT_ONLY) {
                     mToAod?.set(thisObject, false)
                 }
                 result(proceed(newArgs))
             }
-            if (batteryStyleBar == STYLE_HIDDEN || batteryStyleCC == STYLE_HIDDEN) {
+            if (config.statusBarStyle == STYLE_HIDDEN || config.controlCenterStyle == STYLE_HIDDEN) {
                 resolve().firstMethodOrNull {
                     name {
                         it.startsWith("updateVisibility")
                     }
-                }?.hook {
-                    val view = thisObject as? View
-                    if (view?.nowStyle == STYLE_HIDDEN) {
+                }?.hook(id = "battery-indicator-style.update-visibility") {
+                    val view = thisObject as? View ?: return@hook result(proceed())
+                    val style = synchronized(viewStyles) { viewStyles[view] }
+                    if (style?.selectedStyle == STYLE_HIDDEN) {
                         result(null)
                     } else {
                         result(proceed())
