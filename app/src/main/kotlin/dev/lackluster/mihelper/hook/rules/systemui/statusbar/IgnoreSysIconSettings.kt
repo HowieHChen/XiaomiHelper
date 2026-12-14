@@ -20,7 +20,13 @@
 
 package dev.lackluster.mihelper.hook.rules.systemui.statusbar
 
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
 import com.highcapable.kavaref.KavaRef.Companion.resolve
+import com.highcapable.kavaref.condition.type.Modifiers
+import com.highcapable.kavaref.extension.classOf
+import com.highcapable.kavaref.extension.isNotSubclassOf
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils
@@ -28,7 +34,9 @@ import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.MutableStateFlowCompat
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
+import dev.lackluster.mihelper.hook.utils.e
 import dev.lackluster.mihelper.hook.utils.toTyped
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 object IgnoreSysIconSettings : BaseHooker() {
@@ -45,12 +53,14 @@ object IgnoreSysIconSettings : BaseHooker() {
     private data class Config(
         val ignoreSystem: Boolean,
         val privacy: Int,
+        val networkSpeed: Int,
     ) {
         companion object {
             fun getCurrentConfig(): Config {
                 return Config(
                     ignoreSystem = Preferences.SystemUI.StatusBar.IconTuner.IGNORE_SYS_SETTINGS.get(),
                     privacy = Preferences.SystemUI.StatusBar.IconTuner.PRIVACY.get(),
+                    networkSpeed = Preferences.SystemUI.StatusBar.IconTuner.NET_SPEED.get(),
                 )
             }
         }
@@ -59,10 +69,28 @@ object IgnoreSysIconSettings : BaseHooker() {
     private val flowMap: WeakHashMap<Any, IconObserverSnapshot> = WeakHashMap()
     private val config by lazy { MutableStateFlowCompat<Config>(null) }
 
+    private val networkSpeedControllers = WeakHashMap<Any, Unit>()
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val networkSpeedControllerClass by "com.android.systemui.statusbar.policy.NetworkSpeedController".lazyClassOrNull()
+    private val refreshNetworkSpeed by lazy {
+        networkSpeedControllerClass?.resolve()?.firstMethodOrNull {
+            name { it.contains("updateShowNetworkSpeed") }
+            modifiers(Modifiers.STATIC)
+        }?.toTyped<Unit>()
+    }
+    @Volatile private var networkSpeedOverride: Boolean? = null
+    private val refreshNetworkSpeedTask = Runnable {
+        if (isActive && isRunning) {
+            val controllers = synchronized(networkSpeedControllers) { networkSpeedControllers.keys.toList() }
+            refreshNetworkSpeedFromSystem(controllers)
+        }
+    }
+
     override fun onInit() {
         listOf(
             Preferences.SystemUI.StatusBar.IconTuner.IGNORE_SYS_SETTINGS,
             Preferences.SystemUI.StatusBar.IconTuner.PRIVACY,
+            Preferences.SystemUI.StatusBar.IconTuner.NET_SPEED,
         ).forEach {
             registerDisposeCleanup(
                 it.observe(false) {
@@ -76,6 +104,7 @@ object IgnoreSysIconSettings : BaseHooker() {
 
     override fun onStart() {
         val token = captureActivation()
+        installNetworkSpeedHooks(token)
         val handoffFlowMap = synchronized(this) {
             flowMap.toMutableMap()
         }
@@ -162,7 +191,16 @@ object IgnoreSysIconSettings : BaseHooker() {
         handoffFlowMap.clear()
     }
 
+    override fun onReloadReady() {
+        requestNetworkSpeedRefresh()
+    }
+
     override fun onStop() {
+        mainHandler.removeCallbacks(refreshNetworkSpeedTask)
+        val controllers = synchronized(networkSpeedControllers) {
+            networkSpeedControllers.keys.toList().also { networkSpeedControllers.clear() }
+        }
+        if (controllers.isNotEmpty()) mainHandler.post { refreshNetworkSpeedFromSystem(controllers) }
         synchronized(this) {
             flowMap.flatMap { it.value.flowJobs }.forEach { FlowCompat.cancelJob(it) }
             flowMap.clear()
@@ -170,7 +208,7 @@ object IgnoreSysIconSettings : BaseHooker() {
     }
 
     override fun onSaveReloadState(): Any {
-        return synchronized(this) {
+        val observers = synchronized(this) {
             flowMap.map {
                 HashMap<String, Any?>().apply {
                     put(KEY_OBSERVER, it.key)
@@ -180,10 +218,19 @@ object IgnoreSysIconSettings : BaseHooker() {
                 }
             }.toMutableList()
         }
+        val controllers = synchronized(networkSpeedControllers) {
+            ArrayList(networkSpeedControllers.keys.map { WeakReference(it) })
+        }
+        return hashMapOf(KEY_ICON_OBSERVERS to observers, KEY_NETWORK_SPEED_CONTROLLERS to controllers)
     }
 
     override fun onRestoreReloadState(state: Any?) {
-        val list = state as? MutableList<*>
+        val saved = state as? Map<*, *>
+        val controllers = saved?.get(KEY_NETWORK_SPEED_CONTROLLERS) as? List<*>
+        controllers?.forEach { reference ->
+            (reference as? WeakReference<*>)?.get()?.let { rememberNetworkSpeedController(it) }
+        }
+        val list = (saved?.get(KEY_ICON_OBSERVERS) ?: state) as? MutableList<*>
         val flowList = list?.filterIsInstance<HashMap<*, *>>()
         flowList?.forEach {
             val observer = it[KEY_OBSERVER]
@@ -203,9 +250,78 @@ object IgnoreSysIconSettings : BaseHooker() {
         list?.clear()
     }
 
+    @Synchronized
     private fun checkState() {
+        if (!isActive) return
         val newConfig = Config.getCurrentConfig()
+        val override = if (newConfig.ignoreSystem) newConfig.networkSpeed != 4 else null
+        val refresh = override != networkSpeedOverride
+        networkSpeedOverride = override
         config.setValue(newConfig)
+        if (refresh && isRunning) requestNetworkSpeedRefresh()
+    }
+
+    private fun installNetworkSpeedHooks(token: Long) {
+        val controllerClass = networkSpeedControllerClass ?: return
+        if (refreshNetworkSpeed == null) return
+        val handlerField = controllerClass.resolve().firstFieldOrNull { name = "mHandler" } ?: return
+        val handlerClass = handlerField.self.type
+        if (handlerClass == classOf<Handler>() || handlerClass isNotSubclassOf classOf<Handler>()) return
+        val mainHandlerField = handlerField.toTyped<Handler>()
+        val owner = handlerClass.resolve().firstFieldOrNull { type(controllerClass) }?.toTyped<Any>() ?: return
+        val handleMessage = handlerClass.resolve().firstMethodOrNull {
+            name = "handleMessage"
+            parameters(Message::class)
+        } ?: return
+
+        handleMessage.hook(id = "ignore-system-icons.network-speed-setting") {
+            val message = getArg(0) as? Message ?: return@hook result(proceed())
+            if (message.what != NETWORK_SPEED_SETTING_MESSAGE || !isCurrentActivation(token)) {
+                return@hook result(proceed())
+            }
+            val originalValue = message.obj as? Boolean ?: return@hook result(proceed())
+            val controller = owner.get(thisObject) ?: return@hook result(proceed())
+            if (thisObject !== mainHandlerField.get(controller)) return@hook result(proceed())
+            rememberNetworkSpeedController(controller)
+
+            // 队列里保留系统读到的值，到主线程消费时才决定是否覆盖。
+            val override = networkSpeedOverride
+            if (override == null || override == originalValue) return@hook result(proceed())
+            message.obj = override
+            try {
+                result(proceed())
+            } finally {
+                message.obj = originalValue
+            }
+        }
+        controllerClass.declaredConstructors.asIterable().hookAll(id = "ignore-system-icons.network-speed-controller") {
+            val original = proceed()
+            val controller = thisObject
+            if (controller != null && isCurrentActivation(token) && mainHandlerField.get(controller) != null &&
+                rememberNetworkSpeedController(controller) && networkSpeedOverride != null
+            ) {
+                requestNetworkSpeedRefresh()
+            }
+            result(original)
+        }
+    }
+
+    private fun rememberNetworkSpeedController(controller: Any): Boolean = synchronized(networkSpeedControllers) {
+        networkSpeedControllers.put(controller, Unit) == null
+    }
+
+    private fun requestNetworkSpeedRefresh() {
+        mainHandler.removeCallbacks(refreshNetworkSpeedTask)
+        mainHandler.post(refreshNetworkSpeedTask)
+    }
+
+    private fun refreshNetworkSpeedFromSystem(controllers: List<Any>) {
+        val method = refreshNetworkSpeed ?: return
+        controllers.forEach { controller ->
+            runCatching {
+                method.invoke(null, controller)
+            }.onFailure { e(it) { "Failed to refresh the system network speed setting" } }
+        }
     }
 
     private fun initFlows(scope: Any?, snapshot: IconObserverSnapshot) {
@@ -216,13 +332,13 @@ object IgnoreSysIconSettings : BaseHooker() {
             snapshot.proxyStatusBarIconShowFlow
         ) { ori, config ->
             if (config.ignoreSystem) {
-                if (config.privacy != 0) "privacy"
-                else ""
+                mutableSetOf()
             } else {
-                ori.split(',').toMutableSet().apply {
-                    if (config.privacy != 0) add("privacy")
-                }.joinToString(",")
-            }
+                ori.split(',').toMutableSet()
+            }.apply {
+                if (config.privacy != 0) add("privacy")
+                if (config.networkSpeed == 4) add("network_speed")
+            }.joinToString(",")
         }.let {
             snapshot.flowJobs.addAll(it)
         }
@@ -232,4 +348,7 @@ object IgnoreSysIconSettings : BaseHooker() {
     private const val KEY_COROUTINE_SCOPE = "KEY_COROUTINE_SCOPE"
     private const val KEY_ORI_FLOW = "KEY_ORI_FLOW"
     private const val KEY_PROXY_FLOW = "KEY_PROXY_FLOW"
+    private const val KEY_ICON_OBSERVERS = "KEY_ICON_OBSERVERS"
+    private const val KEY_NETWORK_SPEED_CONTROLLERS = "KEY_NETWORK_SPEED_CONTROLLERS"
+    private const val NETWORK_SPEED_SETTING_MESSAGE = 100002
 }
