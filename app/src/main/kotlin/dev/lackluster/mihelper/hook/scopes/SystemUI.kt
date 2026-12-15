@@ -54,6 +54,7 @@ object SystemUI : BaseHooker() {
         attach(StatusBarActions)
         attach(PluginFactory)
         attach(StatusBarIconTint)
+        attach(SuppressFold)
         return
 
         attach(LockscreenDoubleTapToSleep)
@@ -74,7 +75,6 @@ object SystemUI : BaseHooker() {
         attach(NotifWhitelist)
         attach(ExpandNotification)
         attach(LayoutAndRankOpt)
-        attach(SuppressFold)
 
         attach(BatteryIndicator)
         attach(BatteryIndicatorStyle)
