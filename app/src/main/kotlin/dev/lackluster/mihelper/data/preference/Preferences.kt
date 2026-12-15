@@ -300,7 +300,7 @@ object Preferences {
             val ENABLE_NOTIF_MAX_COUNT = PreferenceKey("statusbar_notif_max", false)
             val NOTIF_MAX_COUNT = PreferenceKey("statusbar_notif_icon_max", 3)
 //            val DOUBLE_TAP_TO_SLEEP = PreferenceKey("statusbar_double_tap_sleep", false)
-            val REGION_SAMPLING = PreferenceKey("statusbar_region_sampling", 0)
+//            val REGION_SAMPLING = PreferenceKey("statusbar_region_sampling", 0)
             val DOUBLE_TAP_GESTURE = PreferenceKey("statusbar_double_tap", 0)
             val SINGLE_TAP_GESTURE = PreferenceKey("statusbar_single_tap", 0)
 
@@ -603,6 +603,14 @@ object Preferences {
                     notif = PreferenceKey("media_elm_prog_style", 0),
                     island = PreferenceKey("di_media_elm_prog_style", 0)
                 )
+                val ELM_HYPER_PROGRESS_WIDTH = DualPreferenceKey(
+                    notif = PreferenceKey("media_elm_hyper_prog_width", 6.0f),
+                    island = PreferenceKey("di_media_elm_hyper_prog_width", 6.0f)
+                )
+                val ELM_HYPER_PROGRESS_COMET = DualPreferenceKey(
+                    notif = PreferenceKey("media_elm_hyper_prog_comet", false),
+                    island = PreferenceKey("di_elm_hyper_prog_comet", true),
+                )
                 val ELM_PROGRESS_WIDTH = DualPreferenceKey(
                     notif = PreferenceKey("media_elm_prog_width", 6.0f),
                     island = PreferenceKey("di_media_elm_prog_width", 6.0f)
@@ -622,7 +630,7 @@ object Preferences {
             }
 
             object NotifCenter {
-                val BG_NOTIF_CORNER = PreferenceKey("media_notif_corner_radius", false)
+//                val BG_NOTIF_CORNER = PreferenceKey("media_notif_corner_radius", false)
                 val BG_AMBIENT_LIGHT = PreferenceKey("media_ambient_light", false)
                 val BG_ALWAYS_DARK = PreferenceKey("media_always_dark", false)
 

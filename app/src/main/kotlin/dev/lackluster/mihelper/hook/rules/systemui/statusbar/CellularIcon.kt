@@ -23,6 +23,7 @@ package dev.lackluster.mihelper.hook.rules.systemui.statusbar
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzCoroutineScope
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzPair
 import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.MutableStateFlowCompat
@@ -69,10 +70,18 @@ object CellularIcon : BaseHooker() {
         var repSmallRoamVisible: MutableStateFlowCompat<Boolean>? = null
     }
 
+    private data class RoamSettingSnapshot(
+        val scope: Any,
+        val original: ReadonlyStateFlowCompat<Boolean>,
+        val proxy: MutableStateFlowCompat<Boolean>,
+        val jobs: MutableList<Any?> = mutableListOf(),
+    )
+
     private val clzMiuiCellularIconVM by "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MiuiCellularIconVM".lazyClassOrNull()
 
     private val flowMap: WeakHashMap<Any, FlowsSnapshot> = WeakHashMap()
     private val roamFlowMap: WeakHashMap<Any, RoamFlowsSnapshot> = WeakHashMap()
+    private val roamSettingMap = WeakHashMap<Any, RoamSettingSnapshot>()
 
 
     override fun onInit() {
@@ -95,6 +104,7 @@ object CellularIcon : BaseHooker() {
         val token = captureActivation()
 
         synchronized(this) {
+            roamSettingMap.values.forEach(::initRoamSettingFlow)
             if (flowMap.isNotEmpty()) {
                 flowMap.forEach { (_, snapshot) ->
                     initFlows(snapshot.contextScope, snapshot)
@@ -302,10 +312,37 @@ object CellularIcon : BaseHooker() {
                 }
             }
         }
+        "com.android.systemui.statusbar.policy.StatusBarIconObserver".toClassOrNull()?.apply {
+            val fldRoamSettingBlock = resolve().firstFieldOrNull {
+                name = "roamSettingBlock"
+            }?.toTyped<Any>()
+            resolve().firstConstructor().hook {
+                val ori = proceed()
+                val scope = args.firstOrNull { clzCoroutineScope?.isInstance(it) == true }
+                val original = fldRoamSettingBlock?.get(thisObject)
+                if (scope != null && original != null) {
+                    synchronized(this@CellularIcon) {
+                        if (isCurrentActivation(token) && !roamSettingMap.containsKey(thisObject)) {
+                            val proxy = MutableStateFlowCompat(hideRoamGlobal.getValue() == true)
+                            val replacement = proxy.toReadonlyStateFlow()
+                            if (replacement != null) {
+                                val snapshot = RoamSettingSnapshot(scope, ReadonlyStateFlowCompat<Boolean>().of(original), proxy)
+                                fldRoamSettingBlock.set(thisObject, replacement)
+                                roamSettingMap[thisObject] = snapshot
+                                initRoamSettingFlow(snapshot)
+                            }
+                        }
+                    }
+                }
+                result(ori)
+            }
+        }
     }
 
     override fun onStop() {
         synchronized(this) {
+            roamSettingMap.values.flatMap { it.jobs }.forEach { FlowCompat.cancelJob(it) }
+            roamSettingMap.clear()
             flowMap.flatMap { it.value.flowJobs }.forEach { FlowCompat.cancelJob(it) }
             flowMap.clear()
             roamFlowMap.flatMap { it.value.flowJobs }.forEach { FlowCompat.cancelJob(it) }
@@ -316,6 +353,9 @@ object CellularIcon : BaseHooker() {
     override fun onSaveReloadState(): Any {
         return synchronized(this) {
             HashMap<String, List<*>>().apply {
+                put(KEY_ROAM_SETTING_MAP, roamSettingMap.map { (observer, snapshot) ->
+                    listOf(observer, snapshot.scope, snapshot.original.real, snapshot.proxy.real)
+                })
                 put(
                     KEY_FLOW_MAP,
                     flowMap.map {
@@ -351,6 +391,20 @@ object CellularIcon : BaseHooker() {
 
     override fun onRestoreReloadState(state: Any?) {
         if (state !is HashMap<*, *>) return
+        val roamSettings = (state[KEY_ROAM_SETTING_MAP] as? List<*>)?.filterIsInstance<List<*>>()
+        synchronized(this) {
+            roamSettings?.forEach { entry ->
+                if (entry.size != 4) return@forEach
+                val (observer, scope, original, proxy) = entry
+                if (observer != null && scope != null && original != null && proxy != null) {
+                    roamSettingMap[observer] = RoamSettingSnapshot(
+                        scope,
+                        ReadonlyStateFlowCompat<Boolean>().of(original),
+                        MutableStateFlowCompat<Boolean>().of(proxy),
+                    )
+                }
+            }
+        }
         val flowList = (state[KEY_FLOW_MAP] as? List<*>)?.filterIsInstance<HashMap<*, *>>()
         flowList?.forEach {
             val vm = it[KEY_VM]
@@ -408,6 +462,18 @@ object CellularIcon : BaseHooker() {
             }
         }
         state.clear()
+    }
+
+    private fun initRoamSettingFlow(snapshot: RoamSettingSnapshot) {
+        FlowCompat.combineFlows(
+            snapshot.scope,
+            snapshot.original, null,
+            hideRoamGlobal, hideRoamGlobal.getValue(),
+            ignoreSysSettings, ignoreSysSettings.getValue(),
+            snapshot.proxy,
+        ) { original, hideRoam, ignoreSystem ->
+            hideRoam || (!ignoreSystem && original)
+        }.let { snapshot.jobs.addAll(it) }
     }
 
     private fun initFlows(scope: Any?, snapshot: FlowsSnapshot) {
@@ -478,6 +544,7 @@ object CellularIcon : BaseHooker() {
     private const val KEY_VOLTE_VISIBLE_GLOBAL = "KEY_VOLTE_VISIBLE_GLOBAL"
 
     private const val KEY_ROAM_FLOW_MAP = "KEY_ROAM_FLOW_MAP"
+    private const val KEY_ROAM_SETTING_MAP = "KEY_ROAM_SETTING_MAP"
     private const val KEY_VISIBLE_R2HD1 = "KEY_VISIBLE_R2HD1"
     private const val KEY_IS_ROAMING = "KEY_IS_ROAMING"
     private const val KEY_PROXY_MOBILE_ROAM_VISIBLE = "KEY_PROXY_MOBILE_ROAM_VISIBLE"

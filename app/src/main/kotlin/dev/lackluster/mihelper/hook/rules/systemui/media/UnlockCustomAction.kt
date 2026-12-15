@@ -22,16 +22,24 @@ package dev.lackluster.mihelper.hook.rules.systemui.media
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object UnlockCustomAction : StaticHooker() {
+object UnlockCustomAction : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
+
+    private var enabled: Boolean? = null
+
     override fun onInit() {
-        updateSelfState(Preferences.SystemUI.MediaControl.Shared.LYT_UNLOCK_ACTION.get())
+        if (enabled == null) {
+            enabled = Preferences.SystemUI.MediaControl.Shared.LYT_UNLOCK_ACTION.get()
+        }
+        updateSelfState(enabled != false)
     }
 
-    override fun onHook() {
+    override fun onStart() {
         "com.miui.systemui.notification.NotificationSettingsManager".toClassOrNull()?.apply {
             val fldHiddenCustomActionsList = resolve().firstFieldOrNull {
                 name = "mHiddenCustomActionsList"
@@ -63,5 +71,13 @@ object UnlockCustomAction : StaticHooker() {
                 result(ori)
             }
         }
+    }
+
+    override fun onSaveReloadState(): Any? {
+        return enabled
+    }
+
+    override fun onRestoreReloadState(state: Any?) {
+        (state as? Boolean)?.let { enabled = it }
     }
 }

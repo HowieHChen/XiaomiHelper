@@ -86,7 +86,21 @@ fun LazyListScope.elementTabContent(
             title = stringResource(R.string.media_elm_prog_style),
             options = progressStyleOptions,
         )
-        AnimatedVisibility(state.progressStyle in 0..1) {
+        AnimatedColumn(state.progressStyle == 0) {
+            SeekBarPreference(
+                key = Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_WIDTH.get(isIsland),
+                title = stringResource(R.string.media_elm_prog_width),
+                valueFormatter = { "${it.toDecimalString()}dp" },
+                min = 0.5f,
+                max = 14.0f,
+            )
+            SwitchPreference(
+                key = Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_COMET.get(isIsland),
+                title = stringResource(R.string.media_elm_prog_comet),
+                summary = stringResource(R.string.media_elm_prog_comet_tips),
+            )
+        }
+        AnimatedColumn(state.progressStyle == 1) {
             SeekBarPreference(
                 key = Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_WIDTH.get(isIsland),
                 title = stringResource(R.string.media_elm_prog_width),
@@ -94,8 +108,6 @@ fun LazyListScope.elementTabContent(
                 min = 0.5f,
                 max = 14.0f,
             )
-        }
-        AnimatedVisibility(state.progressStyle == 1) {
             SwitchPreference(
                 key = Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_COMET.get(isIsland),
                 title = stringResource(R.string.media_elm_prog_comet),

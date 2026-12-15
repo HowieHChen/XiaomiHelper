@@ -55,12 +55,12 @@ fun LazyListScope.backgroundTabContent(
             title = stringResource(R.string.media_bg_custom),
             options = styleOptions,
         )
-        if (!isIsland) {
-            SwitchPreference(
-                key = Preferences.SystemUI.MediaControl.NotifCenter.BG_NOTIF_CORNER,
-                title = stringResource(R.string.media_bg_use_notif_corner_radius),
-            )
-        }
+//        if (!isIsland) {
+//            SwitchPreference(
+//                key = Preferences.SystemUI.MediaControl.NotifCenter.BG_NOTIF_CORNER,
+//                title = stringResource(R.string.media_bg_use_notif_corner_radius),
+//            )
+//        }
     }
     itemPreferenceGroup(
         key = "BG_STYLE_0_EXT",

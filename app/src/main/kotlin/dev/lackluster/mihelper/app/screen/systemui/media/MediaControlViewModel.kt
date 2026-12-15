@@ -37,12 +37,13 @@ private val islandKeys = setOf(
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_STYLE.island,
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_WIDTH.island,
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_COMET.island,
+    Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_WIDTH.island,
+    Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_COMET.island,
     Preferences.SystemUI.MediaControl.Shared.ELM_THUMB_STYLE.island,
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_ROUND.island
 )
 
 private val normalKeys = setOf(
-    Preferences.SystemUI.MediaControl.NotifCenter.BG_NOTIF_CORNER,
     Preferences.SystemUI.MediaControl.NotifCenter.BG_AMBIENT_LIGHT,
     Preferences.SystemUI.MediaControl.NotifCenter.BG_ALWAYS_DARK,
     Preferences.SystemUI.MediaControl.NotifCenter.ELM_ALBUM_SHADOW,
@@ -71,6 +72,8 @@ private val normalKeys = setOf(
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_STYLE.notif,
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_WIDTH.notif,
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_COMET.notif,
+    Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_WIDTH.notif,
+    Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_COMET.notif,
     Preferences.SystemUI.MediaControl.Shared.ELM_THUMB_STYLE.notif,
     Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_ROUND.notif
 )
@@ -104,11 +107,7 @@ class MediaControlViewModel(
     }
 
     private fun loadConfig(isIsland: Boolean): MediaControlState {
-        val useNotifCornerRadius = if (isIsland) {
-            false
-        } else {
-            repo.get(Preferences.SystemUI.MediaControl.NotifCenter.BG_NOTIF_CORNER)
-        }
+        val useNotifCornerRadius = !isIsland
         val ambientLight = if (isIsland) {
             repo.get(Preferences.SystemUI.MediaControl.DynamicIsland.BG_AMBIENT_LIGHT_TYPE) != 1
         } else {
@@ -129,7 +128,7 @@ class MediaControlViewModel(
             notifCornerRadius = useNotifCornerRadius,
             ambientLight = ambientLight,
             ambientLightType = ambientLightType,
-            alwaysDark = if (isIsland) true else repo.get(Preferences.SystemUI.MediaControl.NotifCenter.BG_ALWAYS_DARK)
+            alwaysDark = isIsland || repo.get(Preferences.SystemUI.MediaControl.NotifCenter.BG_ALWAYS_DARK)
         )
 
         val layoutState = MediaLayoutState(
@@ -144,18 +143,23 @@ class MediaControlViewModel(
             unlockAction = repo.get(Preferences.SystemUI.MediaControl.Shared.LYT_UNLOCK_ACTION)
         )
 
+        val progressStyle = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_STYLE.get(isIsland))
         val elementState = MediaElementState(
             customTextSize = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_CUSTOM_TEXT_SIZE.get(isIsland)),
             titleSize = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_TITLE_SIZE.get(isIsland)),
             artistSize = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_ARTIST_SIZE.get(isIsland)),
             timeSize = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_TIME_SIZE.get(isIsland)),
-            progressStyle = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_STYLE.get(isIsland)),
-            progressWidth = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_WIDTH.get(isIsland)),
-            progressComet = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_COMET.get(isIsland)),
+            progressStyle = progressStyle,
+            progressWidth =
+                if (progressStyle == 0) repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_WIDTH.get(isIsland))
+                else repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_WIDTH.get(isIsland)),
+            progressComet =
+                if (progressStyle == 0) repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_HYPER_PROGRESS_COMET.get(isIsland))
+                else repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_COMET.get(isIsland)),
             thumbStyle = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_THUMB_STYLE.get(isIsland)),
             progressRound = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_PROGRESS_ROUND.get(isIsland)),
 
-            albumShadow = if (isIsland) false else repo.get(Preferences.SystemUI.MediaControl.NotifCenter.ELM_ALBUM_SHADOW),
+            albumShadow = !isIsland && repo.get(Preferences.SystemUI.MediaControl.NotifCenter.ELM_ALBUM_SHADOW),
             albumFlip = repo.get(Preferences.SystemUI.MediaControl.Shared.ELM_ALBUM_FLIP)
         )
 

@@ -35,11 +35,11 @@ private val autoExpandNotifOptions = listOf(
     DropDownOption(2, R.string.systemui_notif_expand_notif_ungrouped, summaryRes = R.string.systemui_notif_expand_notif_ungrouped_tips),
 )
 
-private val regionSamplingOptions = listOf(
-    DropDownOption(0, R.string.systemui_statusbar_region_sampling_def, summaryRes = R.string.systemui_statusbar_region_sampling_def_tips),
-    DropDownOption(1, R.string.systemui_statusbar_region_sampling_enable, summaryRes = R.string.systemui_statusbar_region_sampling_enable_tips),
-    DropDownOption(2, R.string.systemui_statusbar_region_sampling_disable, summaryRes = R.string.systemui_statusbar_region_sampling_disable_tips),
-)
+//private val regionSamplingOptions = listOf(
+//    DropDownOption(0, R.string.systemui_statusbar_region_sampling_def, summaryRes = R.string.systemui_statusbar_region_sampling_def_tips),
+//    DropDownOption(1, R.string.systemui_statusbar_region_sampling_enable, summaryRes = R.string.systemui_statusbar_region_sampling_enable_tips),
+//    DropDownOption(2, R.string.systemui_statusbar_region_sampling_disable, summaryRes = R.string.systemui_statusbar_region_sampling_disable_tips),
+//)
 
 private val forceColorSchemeOptions = listOf(
     DropDownOption(0, R.string.weather_card_color_default),
@@ -145,12 +145,12 @@ private fun SystemUIPageContent(
 //                key = Preferences.SystemUI.StatusBar.DOUBLE_TAP_TO_SLEEP,
 //                title = stringResource(R.string.systemui_statusbar_tap_to_sleep),
 //            )
-            DropDownPreference(
-                key = Preferences.SystemUI.StatusBar.REGION_SAMPLING,
-                title = stringResource(R.string.systemui_statusbar_region_sampling),
-                summary = stringResource(R.string.systemui_statusbar_region_sampling_tips),
-                options = regionSamplingOptions,
-            )
+//            DropDownPreference(
+//                key = Preferences.SystemUI.StatusBar.REGION_SAMPLING,
+//                title = stringResource(R.string.systemui_statusbar_region_sampling),
+//                summary = stringResource(R.string.systemui_statusbar_region_sampling_tips),
+//                options = regionSamplingOptions,
+//            )
         }
         itemPreferenceGroup(
             titleRes = R.string.ui_title_systemui_lock_screen,

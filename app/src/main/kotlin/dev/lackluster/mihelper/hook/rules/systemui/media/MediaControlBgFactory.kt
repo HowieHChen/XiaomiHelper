@@ -40,15 +40,17 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.get
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.kavaref.condition.type.Modifiers
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.media.data.MediaViewColorConfig
 import dev.lackluster.mihelper.hook.utils.toTyped
 import java.util.WeakHashMap
 import kotlin.math.max
 import kotlin.math.min
 
-internal object MediaControlBgFactory : StaticHooker() {
+internal object MediaControlBgFactory : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
+
     val defaultColorConfig = MediaViewColorConfig(
         Color.WHITE,
         Color.WHITE,
@@ -93,13 +95,7 @@ internal object MediaControlBgFactory : StaticHooker() {
             name = "mAccent3"
         }?.toTyped<Any>()
     }
-    val enumStyleContent by lazy {
-        "com.android.systemui.monet.Style".toClass().resolve().firstMethodOrNull {
-            name = "valueOf"
-            parameters(String::class)
-            modifiers(Modifiers.STATIC)
-        }?.invoke("CONTENT")
-    }
+    const val ENUM_STYLE_CONTENT = 6
 
     private val metIconGetBitmap by lazy {
         Icon::class.resolve().firstMethodOrNull {
@@ -118,8 +114,11 @@ internal object MediaControlBgFactory : StaticHooker() {
         fldColorSchemeNeutral2
         fldColorSchemeAccent1
         fldColorSchemeAccent2
-        enumStyleContent
         metIconGetBitmap
+    }
+
+    override fun onStop() {
+        releaseCachedWallpaperColor()
     }
 
     fun Context.getScaledBackground(icon: Icon?, width: Int, height: Int): Drawable? {

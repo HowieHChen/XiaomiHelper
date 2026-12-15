@@ -204,6 +204,14 @@ class CometSeekBar @JvmOverloads constructor(
         }
     }
 
+    internal fun stopAnimations() {
+        animate = false
+        touchAnimator?.cancel()
+        isUserSeeking = false
+        touchAnimProgress = 0f
+        invalidate()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent?): Boolean {
         if (event?.actionMasked == MotionEvent.ACTION_DOWN) {

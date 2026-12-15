@@ -35,10 +35,16 @@ object HideZenView: BaseHooker() {
                 name { it.contains("isZenModeEnabled") }
                 type(Boolean::class)
             }?.toTyped<Boolean>()
+            val classId = resolve().firstFieldOrNull {
+                name { it.contains("classId") }
+                type(Int::class)
+            }?.toTyped<Int>()
             resolve().firstMethodOrNull {
                 name = "run"
             }?.hook {
-                fldIsZenModeEnabled?.set(thisObject, false)
+                if (classId?.get(thisObject) == 0) {
+                    fldIsZenModeEnabled?.set(thisObject, false)
+                }
                 result(proceed())
             }
         }

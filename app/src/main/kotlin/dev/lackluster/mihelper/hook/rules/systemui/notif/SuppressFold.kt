@@ -1,20 +1,22 @@
 package dev.lackluster.mihelper.hook.rules.systemui.notif
 
+import android.app.NotificationManager
+import android.content.Context
+import androidx.core.content.getSystemService
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.utils.toTyped
 
 object SuppressFold : BaseHooker() {
     override val supportsHotReload: Boolean = true
-    override val supportsRuntimeToggle: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
+
+    private const val ENTRANCE_TAG = "UNIMPORTANT"
 
     override fun onInit() {
-        registerDisposeCleanup(
-            Preferences.SystemUI.NotifCenter.SUPPRESS_FOLD_NOTIF.observe {
-                updateSelfState(it)
-            }
-        )
+        updateSelfState(Preferences.SystemUI.NotifCenter.SUPPRESS_FOLD_NOTIF.get())
     }
 
     override fun onStart() {
@@ -31,14 +33,17 @@ object SuppressFold : BaseHooker() {
             }?.hook {
                 result(true)
             }
-//            resolve().firstMethodOrNull {
-//                name = "setFold"
-//            }?.hook {
-//                if (getArg(1) as? Boolean != false) {
-//                    w { "setFold isFold ${getArg(1)} ${getArg(0)}" }
-//                }
-//                result(proceed())
-//            }
+        }
+        "com.android.systemui.statusbar.notification.collection.coordinator.FoldCoordinator".toClassOrNull()?.apply {
+            val fldContext = resolve().firstFieldOrNull {
+                name = "context"
+            }?.toTyped<Context>()
+            resolve().firstMethodOrNull {
+                name = "attach"
+            }?.hook {
+                fldContext?.get(thisObject)?.getSystemService<NotificationManager>()?.cancel(ENTRANCE_TAG, ENTRANCE_TAG.hashCode())
+                result(proceed())
+            }
         }
     }
 }

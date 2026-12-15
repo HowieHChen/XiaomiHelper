@@ -59,7 +59,7 @@ import dev.lackluster.mihelper.hook.rules.systemui.media.CustomProgressBar.realS
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.clzMediaData
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.ctorColorScheme
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.defaultColorConfig
-import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.enumStyleContent
+import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.ENUM_STYLE_CONTENT
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeNeutral1
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeNeutral2
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeAccent1
@@ -96,7 +96,6 @@ object CustomBackground : StaticHooker() {
     private var ncProcessor: BgProcessor? = null
     private var diProcessor: BgProcessor? = null
 
-    private val ncUseNotifCornerRadius by Preferences.SystemUI.MediaControl.NotifCenter.BG_NOTIF_CORNER.lazyGet()
     private val ncOutlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(p0: View?, p1: Outline?) {
             if (p0 == null) return
@@ -123,90 +122,25 @@ object CustomBackground : StaticHooker() {
     }
 
     override fun onInit() {
-        updateSelfState(true)
         attach(AlwaysDark)
-        attach(AmbientLight)
-        attach(FlipTinyScreen) // Not fully verified
+//        attach(AmbientLight)
+//        attach(FlipTinyScreen) // Not fully verified
         attach(MediaControlBgFactory)
+        updateSelfState(true)
     }
 
     override fun onHook() {
-        onHookCornerRadius()
+        return
         if (ncBackgroundStyle !in 1..4 && diBackgroundStyle !in 1..4) return
         onHookNotificationCenter()
         onHookDynamicIsland()
     }
 
     private fun getNotifCenterCornerRadius(context: Context): Int? {
-        if (notification_item_bg_radius == 0 || media_control_bg_radius == 0) {
+        if (notification_item_bg_radius == 0) {
             notification_item_bg_radius = context.getResId("notification_item_bg_radius", "dimen", Scope.SYSTEM_UI)
-            media_control_bg_radius = context.getResId("media_control_bg_radius", "dimen", Scope.SYSTEM_UI)
         }
-        return (if (ncUseNotifCornerRadius) notification_item_bg_radius else media_control_bg_radius).takeIf { it != 0 }
-    }
-
-    private fun onHookCornerRadius() {
-        if (ncUseNotifCornerRadius) {
-            val clzNotifiFullAodController = "com.android.systemui.statusbar.notification.fullaod.NotifiFullAodController".toClassOrNull()
-            val fldMediaRadius = clzNotifiFullAodController?.resolve()?.firstFieldOrNull {
-                name = "mMediaRadius"
-            }?.toTyped<Float>()
-            val fldContext = clzNotifiFullAodController?.resolve()?.firstFieldOrNull {
-                name = "mContext"
-            }?.toTyped<Context>()
-            "com.android.systemui.statusbar.notification.fullaod.NotifiFullAodController_Factory".toClassOrNull()?.apply {
-                resolve().firstMethodOrNull {
-                    name = "newInstance"
-                }?.hook {
-                    val ori = proceed()
-                    val context = getArg(0) as? Context
-                    if (context != null) {
-                        getNotifCenterCornerRadius(context)?.let {
-                            fldMediaRadius?.set(ori, context.resources.getDimension(it))
-                        }
-                    }
-                    result(ori)
-                }
-            }
-            "com.android.systemui.statusbar.notification.fullaod.NotifiFullAodController$3".toClassOrNull()?.apply {
-                val outer = resolve().firstFieldOrNull {
-                    name = "this$0"
-                }?.toTyped<Any>()
-                resolve().firstMethodOrNull {
-                    name = "onDensityOrFontScaleChanged"
-                }?.hook {
-                    val ori = proceed()
-                    val controller = outer?.get(thisObject)
-                    val context = controller?.let { fldContext?.get(it) }
-                    if (context != null) {
-                        getNotifCenterCornerRadius(context)?.let {
-                            fldMediaRadius?.set(controller, context.resources.getDimension(it))
-                        }
-                    }
-                    result(ori)
-                }
-            }
-            $$"com.android.systemui.statusbar.notification.mediacontrol.MiuiMediaViewControllerImpl$mediaFullAodListener$1".toClassOrNull()?.apply {
-                val fldOuter = resolve().firstFieldOrNull {
-                    name = $$"this$0"
-                }?.toTyped<Any>()
-                val fldHolder = clzMiuiMediaViewControllerImpl?.resolve()?.firstFieldOrNull {
-                    name = "holder"
-                }?.toTyped<Any>()
-                val fldMediaBg = getMediaViewHolderField("mediaBg", false)?.toTyped<ImageView>()
-                resolve().firstMethodOrNull {
-                    name = "updateFullAodAnimState"
-                }?.hook {
-                    val ori = proceed()
-                    val outer = fldOuter?.get(thisObject)
-                    val holder = fldHolder?.get(outer) ?: return@hook result(ori)
-                    val mediaBg = fldMediaBg?.get(holder)
-                    mediaBg?.outlineProvider = ncOutlineProvider
-                    mediaBg?.clipToOutline = true
-                    result(ori)
-                }
-            }
-        }
+        return notification_item_bg_radius.takeIf { it != 0 }
     }
 
     private fun onHookNotificationCenter() {
@@ -577,14 +511,14 @@ object CustomBackground : StaticHooker() {
                 val artworkDrawable: Drawable
                 val wallpaperColors = context.getCachedWallpaperColor(artwork)
                 if (wallpaperColors != null) {
-                    mutableColorScheme = ctorColorScheme?.newInstance(wallpaperColors, true, enumStyleContent)
+                    mutableColorScheme = ctorColorScheme?.newInstance(wallpaperColors, true, ENUM_STYLE_CONTENT)
                     artworkDrawable = context.getScaledBackground(artwork, height, height) ?: Color.TRANSPARENT.toDrawable()
                 } else {
                     // If there's no artwork, use colors from the app icon
                     artworkDrawable = Color.TRANSPARENT.toDrawable()
                     try {
                         val icon = context.packageManager.getApplicationIcon(pkgName)
-                        mutableColorScheme = ctorColorScheme?.newInstance(WallpaperColors.fromDrawable(icon), true, enumStyleContent)?: throw Exception()
+                        mutableColorScheme = ctorColorScheme?.newInstance(WallpaperColors.fromDrawable(icon), true, ENUM_STYLE_CONTENT)?: throw Exception()
                     } catch (e: Exception) {
                         e(e) { "application not found!" }
                         return@execute null

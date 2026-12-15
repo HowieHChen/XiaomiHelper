@@ -282,6 +282,16 @@ class SquigglySeekBar @JvmOverloads constructor(
 //        }
     }
 
+    internal fun stopAnimations() {
+        animate = false
+        heightAnimator?.cancel()
+        touchAnimator?.cancel()
+        isUserSeeking = false
+        heightFraction = 0f
+        touchAnimProgress = 0f
+        invalidate()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent?): Boolean {
         if (event?.actionMasked == MotionEvent.ACTION_DOWN) {

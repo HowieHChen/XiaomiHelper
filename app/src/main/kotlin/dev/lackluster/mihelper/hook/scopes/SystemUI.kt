@@ -12,6 +12,11 @@ import dev.lackluster.mihelper.hook.rules.systemui.lockscreen.HideZenView
 import dev.lackluster.mihelper.hook.rules.systemui.lockscreen.KeepNotification
 import dev.lackluster.mihelper.hook.rules.systemui.lockscreen.LockscreenDoubleTapToSleep
 import dev.lackluster.mihelper.hook.rules.systemui.lockscreen.LeftSideContainer
+import dev.lackluster.mihelper.hook.rules.systemui.media.CustomBackground
+import dev.lackluster.mihelper.hook.rules.systemui.media.CustomElement
+import dev.lackluster.mihelper.hook.rules.systemui.media.CustomLayout
+import dev.lackluster.mihelper.hook.rules.systemui.media.CustomProgressBar
+import dev.lackluster.mihelper.hook.rules.systemui.media.UnlockCustomAction
 import dev.lackluster.mihelper.hook.rules.systemui.mobile.StackedMobileIcon
 import dev.lackluster.mihelper.hook.rules.systemui.notif.ExpandNotification
 import dev.lackluster.mihelper.hook.rules.systemui.notif.PinAppNotifications
@@ -36,7 +41,6 @@ import dev.lackluster.mihelper.hook.rules.systemui.statusbar.MiuiClock
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.MiuiClockFontWeight
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.NetworkSpeed
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.NotificationMaxNumber
-import dev.lackluster.mihelper.hook.rules.systemui.statusbar.RegionSampling
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.StatusBarTapGesture
 import dev.lackluster.mihelper.hook.rules.systemui.statusbar.WifiIcon
 import dev.lackluster.mihelper.hook.rules.systemui.wifi.CustomWifiSignalIcon
@@ -60,11 +64,11 @@ object SystemUI : BaseHooker() {
         attach(CarrierLabelFontWeight)
         attach(ForceColorScheme)
 
-//        attach(CustomBackground)
-//        attach(CustomLayout)
-//        attach(CustomElement)
-//        attach(CustomProgressBar)
-//        attach(UnlockCustomAction)
+        attach(CustomBackground)
+        attach(CustomLayout)
+        attach(CustomElement)
+        attach(CustomProgressBar)
+        attach(UnlockCustomAction)
 
 //        attach(MiuiXExpandButton)
         attach(NotifFreeform)

@@ -20,33 +20,34 @@
 
 package dev.lackluster.mihelper.hook.rules.systemui.media
 
-import android.annotation.SuppressLint
 import android.util.TypedValue
 import android.widget.TextView
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiIslandMediaViewHolder
+import dev.lackluster.mihelper.data.preference.Preferences.SystemUI.MediaControl.NotifCenter
+import dev.lackluster.mihelper.data.preference.Preferences.SystemUI.MediaControl.Shared
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiMediaNotificationControllerImpl
-import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiMediaViewHolder
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.getMediaViewHolderField
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object CustomElement : StaticHooker() {
-    private val ncAlbum by Preferences.SystemUI.MediaControl.Shared.LYT_ALBUM.get(false).lazyGet()
-    private val ncAlbumShadow by Preferences.SystemUI.MediaControl.NotifCenter.ELM_ALBUM_SHADOW.lazyGet()
-    private val albumFlip by Preferences.SystemUI.MediaControl.Shared.ELM_ALBUM_FLIP.lazyGet()
+object CustomElement : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = false
 
-    private val ncModifyTextSize by Preferences.SystemUI.MediaControl.Shared.ELM_CUSTOM_TEXT_SIZE.get(false).lazyGet()
-    private val ncTitleSize by Preferences.SystemUI.MediaControl.Shared.ELM_TITLE_SIZE.get(false).lazyGet()
-    private val ncArtistSize by Preferences.SystemUI.MediaControl.Shared.ELM_ARTIST_SIZE.get(false).lazyGet()
-    private val ncTimeSize by Preferences.SystemUI.MediaControl.Shared.ELM_TIME_SIZE.get(false).lazyGet()
+    private var ncAlbum: Int? = null
+    private var ncAlbumShadow: Boolean? = null
+    private var albumFlip: Boolean? = null
 
-    private val diModifyTextSize by Preferences.SystemUI.MediaControl.Shared.ELM_CUSTOM_TEXT_SIZE.get(true).lazyGet()
-    private val diTitleSize by Preferences.SystemUI.MediaControl.Shared.ELM_TITLE_SIZE.get(true).lazyGet()
-    private val diArtistSize by Preferences.SystemUI.MediaControl.Shared.ELM_ARTIST_SIZE.get(true).lazyGet()
-    private val diTimeSize by Preferences.SystemUI.MediaControl.Shared.ELM_TIME_SIZE.get(true).lazyGet()
+    private var ncModifyTextSize: Boolean? = null
+    private var ncTitleSize: Float? = null
+    private var ncArtistSize: Float? = null
+    private var ncTimeSize: Float? = null
+
+    private var diModifyTextSize: Boolean? = null
+    private var diTitleSize: Float? = null
+    private var diArtistSize: Float? = null
+    private var diTimeSize: Float? = null
 
     private val ncTitleText by lazy {
         getMediaViewHolderField("titleText", false)?.toTyped<TextView>()
@@ -74,41 +75,77 @@ object CustomElement : StaticHooker() {
     }
 
     override fun onInit() {
+        ncAlbum = ncAlbum ?: Shared.LYT_ALBUM.notif.get()
+        ncAlbumShadow = ncAlbumShadow ?: NotifCenter.ELM_ALBUM_SHADOW.get()
+        albumFlip = albumFlip ?: Shared.ELM_ALBUM_FLIP.get()
+
+        ncModifyTextSize = ncModifyTextSize ?: Shared.ELM_CUSTOM_TEXT_SIZE.notif.get()
+        ncTitleSize = ncTitleSize ?: Shared.ELM_TITLE_SIZE.notif.get()
+        ncArtistSize = ncArtistSize ?: Shared.ELM_ARTIST_SIZE.notif.get()
+        ncTimeSize = ncTimeSize ?: Shared.ELM_TIME_SIZE.notif.get()
+
+        diModifyTextSize = diModifyTextSize ?: Shared.ELM_CUSTOM_TEXT_SIZE.island.get()
+        diTitleSize = diTitleSize ?: Shared.ELM_TITLE_SIZE.island.get()
+        diArtistSize = diArtistSize ?: Shared.ELM_ARTIST_SIZE.island.get()
+        diTimeSize = diTimeSize ?: Shared.ELM_TIME_SIZE.island.get()
+
         updateSelfState(true)
     }
 
-    @SuppressLint("UseCompatLoadingForDrawables")
-    override fun onHook() {
-        if (!ncAlbumShadow && ncAlbum != 2) {
+    override fun onSaveReloadState(): Any = hashMapOf(
+        "ncAlbum" to ncAlbum,
+        "ncAlbumShadow" to ncAlbumShadow,
+        "albumFlip" to albumFlip,
+        "ncModifyTextSize" to ncModifyTextSize,
+        "ncTitleSize" to ncTitleSize,
+        "ncArtistSize" to ncArtistSize,
+        "ncTimeSize" to ncTimeSize,
+        "diModifyTextSize" to diModifyTextSize,
+        "diTitleSize" to diTitleSize,
+        "diArtistSize" to diArtistSize,
+        "diTimeSize" to diTimeSize,
+    )
+
+    override fun onRestoreReloadState(state: Any?) {
+        val config = state as? Map<*, *> ?: return
+        ncAlbum = config["ncAlbum"] as? Int
+        ncAlbumShadow = config["ncAlbumShadow"] as? Boolean
+        albumFlip = config["albumFlip"] as? Boolean
+        ncModifyTextSize = config["ncModifyTextSize"] as? Boolean
+        ncTitleSize = config["ncTitleSize"] as? Float
+        ncArtistSize = config["ncArtistSize"] as? Float
+        ncTimeSize = config["ncTimeSize"] as? Float
+        diModifyTextSize = config["diModifyTextSize"] as? Boolean
+        diTitleSize = config["diTitleSize"] as? Float
+        diArtistSize = config["diArtistSize"] as? Float
+        diTimeSize = config["diTimeSize"] as? Float
+    }
+
+    override fun onStart() {
+        if (ncAlbumShadow == false && ncAlbum != 2) {
             "com.android.systemui.statusbar.notification.utils.NotificationUtil".toClassOrNull()?.apply {
                 resolve().firstMethodOrNull {
                     name = "applyViewShadowForMediaAlbum"
-                }?.hook {
+                }?.hook(id = "media-custom-element.album-shadow") {
                     result(null)
                 }
             }
         }
-        if (!albumFlip) {
+        if (albumFlip == false) {
             "com.android.systemui.statusbar.notification.mediacontrol.MiuiMediaAlbumAnimationUtils".toClassOrNull()?.apply {
-                val metOnFlip =
-                    $$"com.android.systemui.statusbar.notification.mediacontrol.MiuiMediaAlbumAnimationUtils$OnFlipListener".toClassOrNull()
-                        ?.resolve()?.firstMethodOrNull {
-                            name = "onFlip"
-                        }?.toTyped<Unit>()
                 resolve().firstMethodOrNull {
                     name = "startFlipAnimation"
-                }?.hook {
-                    val onFlipListener = this.args.last()
-                    if (onFlipListener != null && metOnFlip != null) {
-                        metOnFlip.invoke(onFlipListener)
-                        result(null)
-                    } else {
-                        result(proceed())
-                    }
+                }?.hook(id = "media-custom-element.album-flip") {
+                    val newArgs = args.toTypedArray()
+                    newArgs[2] = false
+                    result(proceed(newArgs))
                 }
             }
         }
-        if (ncModifyTextSize) {
+        if (ncModifyTextSize == true) {
+            val titleSize = checkNotNull(ncTitleSize)
+            val artistSize = checkNotNull(ncArtistSize)
+            val timeSize = checkNotNull(ncTimeSize)
             clzMiuiMediaNotificationControllerImpl?.apply {
                 val fldMediaViewHolder = resolve().firstFieldOrNull {
                     name = "mediaViewHolder"
@@ -117,47 +154,40 @@ object CustomElement : StaticHooker() {
                     name {
                         it.startsWith("updateLayout")
                     }
-                }?.hook {
+                }?.hook(id = "media-custom-element.notification-text-size") {
                     val ori = proceed()
                     val mediaViewHolder = fldMediaViewHolder?.get(thisObject)
                     if (mediaViewHolder != null) {
                         val titleText = ncTitleText?.get(mediaViewHolder)
                         val artistText = ncArtistText?.get(mediaViewHolder)
-                        titleText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ncTitleSize)
-                        artistText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ncArtistSize)
+                        val elapsedTimeView = ncElapsedTimeView?.get(mediaViewHolder)
+                        val totalTimeView = ncTotalTimeView?.get(mediaViewHolder)
+                        titleText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, titleSize)
+                        artistText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, artistSize)
+                        elapsedTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, timeSize)
+                        totalTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, timeSize)
                     }
                     result(ori)
                 }
             }
-            clzMiuiMediaViewHolder?.apply {
-                resolve().firstConstructor().hook {
-                    val ori = proceed()
-                    val mediaViewHolder = thisObject
-                    val titleText = ncTitleText?.get(mediaViewHolder)
-                    val artistText = ncArtistText?.get(mediaViewHolder)
-                    val elapsedTimeView = ncElapsedTimeView?.get(mediaViewHolder)
-                    val totalTimeView = ncTotalTimeView?.get(mediaViewHolder)
-                    titleText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ncTitleSize)
-                    artistText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ncArtistSize)
-                    elapsedTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ncTimeSize)
-                    totalTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, ncTimeSize)
-                    result(ori)
-                }
-            }
         }
-        if (diModifyTextSize) {
-            clzMiuiIslandMediaViewHolder?.apply {
-                resolve().firstConstructor().hook {
+        if (diModifyTextSize == true) {
+            val titleSize = checkNotNull(diTitleSize)
+            val artistSize = checkNotNull(diArtistSize)
+            val timeSize = checkNotNull(diTimeSize)
+            $$"com.android.systemui.statusbar.notification.mediaisland.MiuiIslandMediaViewHolder$Companion".toClassOrNull()?.apply {
+                resolve().firstMethodOrNull {
+                    name = "create"
+                }?.hook(id = "media-custom-element.island-text-size") {
                     val ori = proceed()
-                    val mediaViewHolder = thisObject
-                    val titleText = diTitleText?.get(mediaViewHolder)
-                    val artistText = diArtistText?.get(mediaViewHolder)
-                    val elapsedTimeView = diElapsedTimeView?.get(mediaViewHolder)
-                    val totalTimeView = diTotalTimeView?.get(mediaViewHolder)
-                    titleText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, diTitleSize)
-                    artistText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, diArtistSize)
-                    elapsedTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, diTimeSize)
-                    totalTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, diTimeSize)
+                    val titleText = diTitleText?.get(ori)
+                    val artistText = diArtistText?.get(ori)
+                    val elapsedTimeView = diElapsedTimeView?.get(ori)
+                    val totalTimeView = diTotalTimeView?.get(ori)
+                    titleText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, titleSize)
+                    artistText?.setTextSize(TypedValue.COMPLEX_UNIT_SP, artistSize)
+                    elapsedTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, timeSize)
+                    totalTimeView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, timeSize)
                     result(ori)
                 }
             }
