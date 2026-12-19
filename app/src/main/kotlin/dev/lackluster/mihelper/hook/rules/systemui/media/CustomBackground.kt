@@ -23,561 +23,587 @@ package dev.lackluster.mihelper.hook.rules.systemui.media
 import android.app.WallpaperColors
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.os.Bundle
-import android.util.Pair
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintSet
-import androidx.core.graphics.drawable.toDrawable
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.Scope
-import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.media_bg
-import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.media_bg_view
-import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.media_control_bg_radius
+import dev.lackluster.mihelper.data.preference.Preferences.SystemUI.MediaControl.Shared
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.notification_item_bg_radius
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiIslandMediaViewBinderImpl
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiMediaViewControllerImpl
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.getMediaViewHolderField
-import dev.lackluster.mihelper.hook.rules.systemui.compat.ConstraintSetCompat.applyTo
-import dev.lackluster.mihelper.hook.rules.systemui.compat.ConstraintSetCompat.clone
-import dev.lackluster.mihelper.hook.rules.systemui.compat.ConstraintSetCompat.connect
-import dev.lackluster.mihelper.hook.rules.systemui.compat.ConstraintSetCompat.ctorConstraintSet
-import dev.lackluster.mihelper.hook.rules.systemui.compat.ConstraintSetCompat.setVisibility
+import dev.lackluster.mihelper.hook.rules.systemui.compat.ConstraintSetCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.PairCompat
 import dev.lackluster.mihelper.hook.rules.systemui.media.CustomProgressBar.realSeekBar
+import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.ENUM_STYLE_CONTENT
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.clzMediaData
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.ctorColorScheme
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.defaultColorConfig
-import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.ENUM_STYLE_CONTENT
-import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeNeutral1
-import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeNeutral2
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeAccent1
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeAccent2
+import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeNeutral1
+import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldColorSchemeNeutral2
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.fldTonalPaletteAllShades
-import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.getScaledBackground
 import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.getCachedWallpaperColor
-import dev.lackluster.mihelper.hook.rules.systemui.media.MediaControlBgFactory.releaseCachedWallpaperColor
 import dev.lackluster.mihelper.hook.rules.systemui.media.bg.BgProcessor
 import dev.lackluster.mihelper.hook.rules.systemui.media.bg.BlurredCoverProcessor
 import dev.lackluster.mihelper.hook.rules.systemui.media.bg.CoverArtProcessor
-import dev.lackluster.mihelper.hook.rules.systemui.media.bg.RadialGradientProcessor
 import dev.lackluster.mihelper.hook.rules.systemui.media.bg.LinearGradientProcessor
+import dev.lackluster.mihelper.hook.rules.systemui.media.bg.RadialGradientProcessor
 import dev.lackluster.mihelper.hook.rules.systemui.media.data.MediaViewColorConfig
-import dev.lackluster.mihelper.hook.rules.systemui.media.data.MiuiMediaViewHolderWrapper
-import dev.lackluster.mihelper.hook.rules.systemui.media.data.PlayerConfig
-import dev.lackluster.mihelper.hook.rules.systemui.media.data.PlayerType
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
-import dev.lackluster.mihelper.hook.utils.e
-import dev.lackluster.mihelper.hook.utils.extraOf
-import dev.lackluster.mihelper.hook.utils.toTyped
+import dev.lackluster.mihelper.hook.rules.systemui.media.drawable.MediaControlBgDrawable
 import dev.lackluster.mihelper.hook.utils.HostExecutor
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.utils.e
+import dev.lackluster.mihelper.hook.utils.toTyped
 import dev.lackluster.mihelper.utils.factory.getResId
+import java.lang.ref.WeakReference
+import java.util.concurrent.CopyOnWriteArrayList
+import androidx.core.view.isInvisible
 
-object CustomBackground : StaticHooker() {
-    private var Any.viewHolderWrapper by extraOf<MiuiMediaViewHolderWrapper>("KEY_VIEW_HOLDER_WRAPPER")
-    // background: 0 -> Default; 1 -> Art; 2 -> Blurred cover; 3 -> AndroidNewStyle; 4 -> AndroidOldStyle;
-    private val ncBackgroundStyle by Preferences.SystemUI.MediaControl.Shared.BG_STYLE.get(false).lazyGet()
-    private val ncBackgroundAnim by Preferences.SystemUI.MediaControl.Shared.BG_COLOR_ANIM.get(false).lazyGet()
-    private val diBackgroundStyle by Preferences.SystemUI.MediaControl.Shared.BG_STYLE.get(true).lazyGet()
-    private val diBackgroundAnim by Preferences.SystemUI.MediaControl.Shared.BG_COLOR_ANIM.get(true).lazyGet()
+object CustomBackground : BaseHooker() {
+    override val supportsHotReload = true
+    override val supportsRuntimeToggle = false
 
-    private var ncProcessor: BgProcessor? = null
-    private var diProcessor: BgProcessor? = null
+    private class BackgroundPreferences {
+        var style: Int? = null
+        var animation: Boolean? = null
+        var blurRadius: Int? = null
+        var allowReverse: Boolean? = null
 
-    private val ncOutlineProvider = object : ViewOutlineProvider() {
-        override fun getOutline(p0: View?, p1: Outline?) {
-            if (p0 == null) return
-            getNotifCenterCornerRadius(p0.context)?.let {
-                p1?.setRoundRect(0, 0, p0.width, p0.height, p0.context.resources.getDimension(it))
-                p0.clipToOutline = true
+        fun load(island: Boolean) {
+            style = style ?: Shared.BG_STYLE.get(island).get()
+            animation = animation ?: Shared.BG_COLOR_ANIM.get(island).get()
+            blurRadius = blurRadius ?: Shared.BG_BLUR_RADIUS.get(island).get()
+            allowReverse = allowReverse ?: Shared.BG_ALLOW_REVERSE.get(island).get()
+        }
+
+        fun save(state: MutableMap<String, Any?>, prefix: String) {
+            state["${prefix}BackgroundStyle"] = style
+            state["${prefix}BackgroundAnim"] = animation
+            state["${prefix}BlurRadius"] = blurRadius
+            state["${prefix}AllowReverse"] = allowReverse
+        }
+
+        fun restore(state: Map<*, *>, prefix: String) {
+            style = state["${prefix}BackgroundStyle"] as? Int
+            animation = state["${prefix}BackgroundAnim"] as? Boolean
+            blurRadius = state["${prefix}BlurRadius"] as? Int
+            allowReverse = state["${prefix}AllowReverse"] as? Boolean
+        }
+
+        fun createProcessor(): BgProcessor? {
+            val animate = animation ?: return null
+            return when (style) {
+                1 -> CoverArtProcessor(useAnim = animate)
+                2 -> BlurredCoverProcessor(blurRadius = checkNotNull(blurRadius), useAnim = animate)
+                3 -> RadialGradientProcessor(useAnim = animate)
+                4 -> LinearGradientProcessor(allowReverse = checkNotNull(allowReverse), useAnim = animate)
+                else -> null
             }
         }
     }
 
-    private val ncPlayerConfig = PlayerConfig()
-    private val diPlayerConfig = PlayerConfig()
-    private val diPlayerConfigDummy = PlayerConfig()
+    private val notificationPrefs = BackgroundPreferences()
+    private val islandPrefs = BackgroundPreferences()
+    internal val ncBackgroundStyle: Int? get() = notificationPrefs.style
+    internal val diBackgroundStyle: Int? get() = islandPrefs.style
 
-    private val fldArtwork by lazy {
-        clzMediaData?.resolve()?.firstFieldOrNull {
-            name = "artwork"
-        }?.toTyped<Icon>()
+    private fun Class<*>.field(key: String) = resolve().optional(true).firstFieldOrNull { name = key }
+
+    private class Host(val type: Class<*>, val processor: BgProcessor, val island: Boolean) {
+        val holder = type.field("holder")?.toTyped<Any>()
+        val dummyHolder = if (island) type.field("dummyHolder")?.toTyped<Any>() else null
+        val context = type.field("context")?.toTyped<Context>()
+        val mediaData = type.field("mediaData")?.toTyped<Any>()
+        val artworkUpdated = type.field("isArtWorkUpdate")?.toTyped<Boolean>()
+        val offset = if (island) type.field("mediaBgTransYOffset")?.toTyped<Float>() else null
+        val hookId = if (island) "custom-background.island" else "custom-background.notification"
     }
-    private val fldPackageName by lazy {
-        clzMediaData?.resolve()?.firstFieldOrNull {
-            name = "packageName"
-        }?.toTyped<String>()
+
+    private var notificationHost: Host? = null
+    private var islandHost: Host? = null
+    private val artworkField by lazy { clzMediaData?.field("artwork")?.toTyped<Icon>() }
+    private val packageField by lazy { clzMediaData?.field("packageName")?.toTyped<String>() }
+    private val sameIcon by lazy {
+        Icon::class.resolve().optional(true).firstMethodOrNull {
+            name = "sameAs"
+            parameters(Icon::class)
+        }?.toTyped<Boolean>()
     }
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    private class Player(val owner: WeakReference<Any>, val island: Boolean) {
+        // Surface mutations are confined to the main thread.
+        var main: Surface? = null
+        var dummy: Surface? = null
+
+        fun restore() {
+            main?.release()
+            dummy?.release()
+            main = null
+            dummy = null
+        }
+    }
+
+    // Reload snapshots may be collected from a different thread than the UI hooks.
+    private val players = CopyOnWriteArrayList<Player>()
+    @Volatile private var awaitingRebind = false
 
     override fun onInit() {
-        attach(AlwaysDark)
-//        attach(AmbientLight)
-//        attach(FlipTinyScreen) // Not fully verified
+        notificationPrefs.load(false)
+        islandPrefs.load(true)
         attach(MediaControlBgFactory)
+        attach(AlwaysDark)
+        attach(AmbientLight)
         updateSelfState(true)
     }
 
-    override fun onHook() {
-        return
-        if (ncBackgroundStyle !in 1..4 && diBackgroundStyle !in 1..4) return
-        onHookNotificationCenter()
-        onHookDynamicIsland()
+    override fun onSaveReloadState(): Any = hashMapOf<String, Any?>().apply {
+        notificationPrefs.save(this, "nc")
+        islandPrefs.save(this, "di")
+        put("notificationOwners", players.filter { !it.island }.mapTo(ArrayList()) { it.owner })
+        put("islandOwners", players.filter { it.island }.mapTo(ArrayList()) { it.owner })
     }
 
-    private fun getNotifCenterCornerRadius(context: Context): Int? {
-        if (notification_item_bg_radius == 0) {
-            notification_item_bg_radius = context.getResId("notification_item_bg_radius", "dimen", Scope.SYSTEM_UI)
-        }
-        return notification_item_bg_radius.takeIf { it != 0 }
+    override fun onRestoreReloadState(state: Any?) {
+        val saved = state as? Map<*, *> ?: return
+        notificationPrefs.restore(saved, "nc")
+        islandPrefs.restore(saved, "di")
+        restoreOwners(saved["notificationOwners"], island = false)
+        restoreOwners(saved["islandOwners"], island = true)
     }
 
-    private fun onHookNotificationCenter() {
-        ncProcessor = when (ncBackgroundStyle) {
-            1 -> CoverArtProcessor(
-                useAnim = ncBackgroundAnim
-            )
-            2 -> BlurredCoverProcessor(
-                blurRadius = Preferences.SystemUI.MediaControl.Shared.BG_BLUR_RADIUS.get(false).get(),
-                useAnim = ncBackgroundAnim
-            )
-            3 -> RadialGradientProcessor(
-                useAnim = ncBackgroundAnim
-            )
-            4 -> LinearGradientProcessor(
-                allowReverse = Preferences.SystemUI.MediaControl.Shared.BG_ALLOW_REVERSE.get(false).get(),
-                useAnim = ncBackgroundAnim
-            )
-            else -> return
+    private fun restoreOwners(state: Any?, island: Boolean) {
+        (state as? List<*>)?.forEach {
+            val owner = (it as? WeakReference<*>)?.get() ?: return@forEach
+            players.add(Player(WeakReference(owner), island))
         }
-        clzMiuiMediaViewControllerImpl?.apply {
-            val fldContext = resolve().firstFieldOrNull {
-                name = "context"
-            }?.toTyped<Context>()
-            val fldIsArtWorkUpdate = resolve().firstFieldOrNull {
-                name = "isArtWorkUpdate"
-            }?.toTyped<Boolean>()
-            val fldHolder = resolve().firstFieldOrNull {
-                name = "holder"
-            }?.toTyped<Any>()
-            resolve().firstMethodOrNull {
-                name = "updateForegroundColors"
-            }?.hook {
-                result(null)
-            }
-            resolve().firstMethodOrNull {
-                name = "updateMediaBackground"
-            }?.hook {
-                result(null)
-            }
-            resolve().firstMethodOrNull {
-                name = "detach"
-            }?.hook {
-                val ori = proceed()
-                finiMediaViewHolder(false)
-                result(ori)
-            }
-            resolve().firstMethodOrNull {
-                name = "attach"
-            }?.hook {
-                val ori = proceed()
-                fldHolder?.get(thisObject)?.let { holder ->
-                    getMediaViewHolderWrapper(holder, false)
-                }
-                result(ori)
-            }
-            resolve().firstMethodOrNull {
-                name = "bindMediaData"
-            }?.hook {
-                val ori = proceed()
-                val mediaData = getArg(0) ?: return@hook result(ori)
-                val context = fldContext?.get(thisObject)
-                val holder = fldHolder?.get(thisObject) ?: return@hook result(ori)
-                val artwork = fldArtwork?.get(mediaData)
-                val packageName = fldPackageName?.get(mediaData)
-                val holderWrapper = getMediaViewHolderWrapper(holder, false)
+    }
 
-                if (context == null || packageName == null || holderWrapper == null) {
-                    return@hook result(ori)
-                }
+    override fun onStart() {
+        awaitingRebind = session.isReload
+        val nc = clzMiuiMediaViewControllerImpl
+        val di = clzMiuiIslandMediaViewBinderImpl
+        notificationHost = notificationPrefs.createProcessor()?.let { processor ->
+            nc?.let { Host(it, processor, island = false).also(::hookPlayer) }
+        }
+        islandHost = islandPrefs.createProcessor()?.let { processor ->
+            di?.let { Host(it, processor, island = true).also(::hookPlayer) }
+        }
+        islandHost?.let(::hookPullDown)
+    }
 
-                val isArtWorkUpdate =
-                    fldIsArtWorkUpdate?.get(thisObject) == true || ncPlayerConfig.mCurrentPkgName != packageName || !ncPlayerConfig.mIsArtworkBound
-                if (isArtWorkUpdate) {
-                    updateBackground(context, artwork, packageName, holderWrapper, PlayerType.NOTIFICATION_CANTER)
-                }
-                result(ori)
+    override fun onStop() {
+        // Queue cleanup before the next generation posts its rebind. HostExecutor drops its own callbacks on reload.
+        mainHandler.post {
+            players.forEach(::releasePlayer)
+        }
+    }
+
+    override fun onReloadReady() {
+        onMain(post = true) {
+            awaitingRebind = false
+            players.forEach { player ->
+                val host = if (player.island) islandHost else notificationHost
+                val owner = player.owner.get()
+                if (host == null || owner == null) releasePlayer(player)
+                else bind(host, owner, skipIntro = true)
             }
         }
     }
 
-    private fun onHookDynamicIsland() {
-        diProcessor = when (diBackgroundStyle) {
-            1 -> CoverArtProcessor(
-                useAnim = diBackgroundAnim
-            )
-            2 -> BlurredCoverProcessor(
-                blurRadius = Preferences.SystemUI.MediaControl.Shared.BG_BLUR_RADIUS.get(true).get(),
-                useAnim = diBackgroundAnim
-            )
-            3 -> RadialGradientProcessor(
-                useAnim = diBackgroundAnim
-            )
-            4 -> LinearGradientProcessor(
-                allowReverse = Preferences.SystemUI.MediaControl.Shared.BG_ALLOW_REVERSE.get(true).get(),
-                useAnim = diBackgroundAnim
-            )
-            else -> return
-        }
-        clzMiuiIslandMediaViewBinderImpl?.apply {
-            val fldContext = resolve().firstFieldOrNull {
-                name = "context"
-            }?.toTyped<Context>()
-            val fldIsArtWorkUpdate = resolve().firstFieldOrNull {
-                name = "isArtWorkUpdate"
-            }?.toTyped<Boolean>()
-            val fldHolder = resolve().firstFieldOrNull {
-                name = "holder"
-            }?.toTyped<Any>()
-            val fldDummyHolder = resolve().firstFieldOrNull {
-                name = "dummyHolder"
-            }?.toTyped<Any>()
-            val fldMediaBgTransYOffset = resolve().optional(true).firstFieldOrNull {
-                name = "mediaBgTransYOffset"
-            }?.toTyped<Float>()
-            resolve().firstMethodOrNull {
-                name = "updateForegroundColors"
-            }?.hook {
-                result(null)
-            }
-            resolve().firstMethodOrNull {
-                name = "detach"
-            }?.hook {
-                val ori = proceed()
-                finiMediaViewHolder(true)
-                result(ori)
-            }
-            resolve().firstMethodOrNull {
-                name = "attach"
-            }?.hook {
-                val ori = proceed()
-                fldHolder?.get(thisObject)?.let { holder ->
-                    getMediaViewHolderWrapper(holder, true)
-                }
-                fldDummyHolder?.get(thisObject)?.let { dummyHolder ->
-                    getMediaViewHolderWrapper(dummyHolder, true)
-                }
-                result(ori)
-            }
-            resolve().firstMethodOrNull {
-                name = "bindMediaData"
-            }?.hook {
-                val ori = proceed()
-                val mediaData = getArg(0) ?: return@hook result(ori)
-                val context = fldContext?.get(thisObject)
-                val holder = fldHolder?.get(thisObject) ?: return@hook result(ori)
-                val dummyHolder = fldDummyHolder?.get(thisObject) ?: return@hook result(ori)
-                val artwork = fldArtwork?.get(mediaData)
-                val packageName = fldPackageName?.get(mediaData)
-                val holderWrapper = getMediaViewHolderWrapper(holder, true)
-                val dummyHolderWrapper = getMediaViewHolderWrapper(dummyHolder, true)
+    private fun onMain(post: Boolean = false, action: () -> Unit) {
+        val activation = captureActivation()
+        if (!isCurrentActivation(activation)) return
+        if (!post && Looper.myLooper() == Looper.getMainLooper()) action()
+        else mainHandler.post { if (isCurrentActivation(activation)) action() }
+    }
 
-                if (context == null || packageName == null || holderWrapper == null || dummyHolderWrapper == null) {
-                    return@hook result(ori)
-                }
-                val isArtWorkUpdate =
-                    fldIsArtWorkUpdate?.get(thisObject) == true || diPlayerConfig.mCurrentPkgName != packageName || !diPlayerConfig.mIsArtworkBound
-                if (isArtWorkUpdate) {
-                    updateBackground(context, artwork, packageName, holderWrapper, PlayerType.DYNAMIC_ISLAND)
-                    updateBackground(context, artwork, packageName, dummyHolderWrapper, PlayerType.DUMMY_DYNAMIC_ISLAND)
-                }
-                val mediaBgTransYOffset = fldMediaBgTransYOffset?.get(thisObject)
-                if (mediaBgTransYOffset != null && mediaBgTransYOffset != 0.0f) {
-                    val height = dummyHolderWrapper.mediaBg.height
-                    dummyHolderWrapper.mediaBg.scaleY = (height + mediaBgTransYOffset) / height
-                }
-                result(ori)
+    private fun playerFor(owner: Any) = players.firstOrNull { it.owner.get() === owner }
+
+    private fun releasePlayer(player: Player) {
+        if (players.remove(player)) player.restore()
+    }
+
+    private fun hookPlayer(host: Host) {
+        val members = host.type.resolve().optional(true)
+        members.firstMethodOrNull {
+            name = "attach"
+            parameterCount = if (host.island) 2 else 1
+        }?.hook(id = "${host.hookId}.attach") {
+            val value = proceed()
+            val owner = thisObject
+            if (owner != null) onMain { bind(host, owner) }
+            result(value)
+        }
+        members.firstMethodOrNull {
+            name = "detach"
+            parameterCount = 0
+        }?.hook(id = "${host.hookId}.detach") {
+            val player = thisObject?.let(::playerFor)
+            try {
+                result(proceed())
+            } finally {
+                if (player != null) onMain { releasePlayer(player) }
             }
         }
-        $$"com.android.systemui.statusbar.notification.mediaisland.MiuiIslandMediaViewBinderImpl$attach$4$1".toClassOrNull()?.apply {
-//            val fldHolder = resolve().firstFieldOrNull {
-//                name = $$"$holder"
-//            }?.self
-            val fldDummyHolder = resolve().firstFieldOrNull {
-                name = $$"$dummyHolder"
-            }?.toTyped<Any>()
-            resolve().firstMethodOrNull {
-                name = "emit"
-            }?.hook {
-                val ori = proceed()
-                val pair = getArg(0)
-                val action = PairCompat.getFirst(pair) as? String
-                val data = PairCompat.getSecond(pair) as? Bundle
-//                    val mediaBgView = fldHolder?.get(thisObject)?.let { it1 -> getMediaViewHolderWrapper(it1, true)?.mediaBg  } ?: return@after
-                val dummyMediaBgView = fldDummyHolder?.get(thisObject)?.let { it1 -> getMediaViewHolderWrapper(it1, true)?.mediaBg } ?: return@hook result(ori)
+        members.firstMethodOrNull {
+            name = "bindMediaData"
+            parameterCount = 1
+        }?.hook(id = "${host.hookId}.bind-media") {
+            val value = proceed()
+            val owner = thisObject
+            val media = getArg(0)
+            if (owner != null) {
+                val artworkChanged = host.artworkUpdated?.get(owner)
+                onMain { bind(host, owner, media, artworkChanged) }
+            }
+            result(value)
+        }
+        members.firstMethodOrNull {
+            name = "updateForegroundColors"
+            parameterCount = if (host.island) 1 else 0
+        }?.hook(id = "${host.hookId}.foreground") {
+            val value = proceed()
+            val owner = thisObject
+            if (owner != null) {
+                val target = if (host.island) getArg(0) else host.holder?.get(owner)
+                onMain {
+                    val player = playerFor(owner)
+                    player?.main?.takeIf { it.holder === target }?.applyForeground()
+                    player?.dummy?.takeIf { it.holder === target }?.applyForeground()
+                }
+            }
+            result(value)
+        }
+    }
+
+    private fun hookPullDown(host: Host) {
+        val collector = $$"com.android.systemui.statusbar.notification.mediaisland.MiuiIslandMediaViewBinderImpl$attach$4$1"
+            .toClassOrNull() ?: return
+        val binder = collector.field("this$0")?.toTyped<Any>() ?: return
+        collector.resolve().optional(true).firstMethodOrNull {
+            name = "emit"
+            parameterCount = 2
+        }?.hook(id = "${host.hookId}.pull-down") {
+            val value = proceed()
+            val owner = binder.get(thisObject)
+            val event = getArg(0) ?: return@hook result(value)
+            val action = PairCompat.getFirst(event) as? String
+            val data = PairCompat.getSecond(event) as? Bundle
+            if (owner != null) onMain {
+                val dummy = playerFor(owner)?.dummy ?: return@onMain
                 when (action) {
-                    "pull_down_type_start" -> {
-                        dummyMediaBgView.pivotY = 0.0f
-                    }
-                    "pull_down_type_update" -> {
-                        val pullDownOffset = data?.getFloat("pull_down_action_offset_y", 0.0f) ?: 0.0f
-                        val height = dummyMediaBgView.height
-                        dummyMediaBgView.scaleY = (height + pullDownOffset) / height
-                    }
-                    "pull_down_type_finish" -> {
-
-                    }
+                    "pull_down_type_start", "pull_down_type_finish" -> dummy.setPullDownOffset(0f)
+                    "pull_down_type_update" -> dummy.setPullDownOffset(data?.getFloat("pull_down_action_offset_y") ?: 0f)
                 }
-                result(ori)
+            }
+            result(value)
+        }
+    }
+
+    private fun bind(
+        host: Host, owner: Any, boundMedia: Any? = null, artworkChanged: Boolean? = null, skipIntro: Boolean = false,
+    ) {
+        val current = playerFor(owner)
+        val holder = host.holder?.get(owner)
+        if (holder == null) {
+            current?.let(::releasePlayer)
+            return
+        }
+        players.filter { it.owner.get() == null }.forEach(::releasePlayer)
+        val player = current ?: Player(WeakReference(owner), host.island).also { players.add(it) }
+        if (awaitingRebind) return
+
+        val dummyHolder = host.dummyHolder?.get(owner)
+        player.main = bindSurface(player.main, holder, host.island)
+        player.dummy = bindSurface(player.dummy, dummyHolder, host.island)
+        player.dummy?.setPullDownOffset(host.offset?.get(owner) ?: 0f)
+
+        val media = host.mediaData?.get(owner) ?: boundMedia
+        val context = host.context?.get(owner)
+        val packageName = media?.let { packageField?.get(it) }
+        val artwork = media?.let { artworkField?.get(it) }
+        // A queued callback can see newer media. Its artwork flag belongs only to the original bind.
+        val currentArtworkChanged = artworkChanged.takeIf { media === boundMedia }
+        listOfNotNull(player.main, player.dummy).forEach { surface ->
+            if (context == null || packageName == null) surface.clearArtwork()
+            else if (!surface.hasRequestedArtwork(packageName, artwork, currentArtworkChanged)) {
+                render(host, player, surface, context, packageName, artwork, skipIntro)
             }
         }
     }
 
-    private fun getMediaViewHolderWrapper(mMediaViewHolder: Any, isDynamicIsland: Boolean): MiuiMediaViewHolderWrapper? {
-        mMediaViewHolder.viewHolderWrapper?.let {
-            return it
+    private fun bindSurface(current: Surface?, holder: Any?, island: Boolean): Surface? {
+        if (current?.holder === holder) return current
+        current?.release()
+        holder ?: return null
+        val field = if (island) "mediaBgView" else "mediaBg"
+        val background = getMediaViewHolderField(field, island)?.get(holder) as? View ?: return null
+        if (!island && background !is ImageView) return null
+        return Surface(holder, background, island)
+    }
+
+    private class Tint(
+        private val read: () -> ColorStateList?,
+        private val write: (ColorStateList?) -> Unit,
+    ) {
+        private var original: ColorStateList? = null
+        private var applied: ColorStateList? = null
+
+        fun apply(color: ColorStateList) {
+            val current = read()
+            if (applied == null || current != applied) original = current
+            applied = color
+            write(color)
         }
-        val titleText = getMediaViewHolderField("titleText", isDynamicIsland)?.get(mMediaViewHolder) as? TextView ?: return null
-        val artistText = getMediaViewHolderField("artistText", isDynamicIsland)?.get(mMediaViewHolder) as? TextView ?: return null
-        val seamlessIcon = getMediaViewHolderField("seamlessIcon", isDynamicIsland)?.get(mMediaViewHolder) as? ImageView ?: return null
-        val action0 = getMediaViewHolderField("action0", isDynamicIsland)?.get(mMediaViewHolder) as? ImageButton ?: return null
-        val action1 = getMediaViewHolderField("action1", isDynamicIsland)?.get(mMediaViewHolder) as? ImageButton ?: return null
-        val action2 = getMediaViewHolderField("action2", isDynamicIsland)?.get(mMediaViewHolder) as? ImageButton ?: return null
-        val action3 = getMediaViewHolderField("action3", isDynamicIsland)?.get(mMediaViewHolder) as? ImageButton ?: return null
-        val action4 = getMediaViewHolderField("action4", isDynamicIsland)?.get(mMediaViewHolder) as? ImageButton ?: return null
-        val seekBar = getMediaViewHolderField("seekBar", isDynamicIsland)?.get(mMediaViewHolder) as? SeekBar ?: return null
-        val realSeekBar = mMediaViewHolder.realSeekBar
-        val elapsedTimeView = getMediaViewHolderField("elapsedTimeView", isDynamicIsland)?.get(mMediaViewHolder) as? TextView ?: return null
-        val totalTimeView = getMediaViewHolderField("totalTimeView", isDynamicIsland)?.get(mMediaViewHolder) as? TextView ?: return null
-        val albumView = getMediaViewHolderField("albumImageView", isDynamicIsland)?.get(mMediaViewHolder) as? ImageView ?: return null
-        val mediaBg: ImageView
-        if (isDynamicIsland) {
-            val mediaBgView = getMediaViewHolderField("mediaBgView", true)?.get(mMediaViewHolder) as? View
-            mediaBg = ImageView(titleText.context).apply {
+
+        fun restore() {
+            if (applied != null && read() == applied) write(original)
+            applied = null
+            original = null
+        }
+    }
+
+    private class NotificationOutline(private val radiusId: Int) : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            outline.setRoundRect(0, 0, view.width, view.height, view.resources.getDimension(radiusId))
+        }
+    }
+
+    private class Surface(val holder: Any, val background: View, private val island: Boolean) {
+        val taskTag = Any()
+        var request = 0L
+            private set
+        private var requestedPackage: String? = null
+        private var requestedArtwork: Icon? = null
+        private var image: ImageView? = null
+        private var drawable: MediaControlBgDrawable? = null
+        private var originalVisibility: Int? = null
+        private var colors: MediaViewColorConfig? = null
+        private var pullDownOffset = 0f
+
+        private fun field(name: String) = getMediaViewHolderField(name, island)?.get(holder)
+        private fun textTint(name: String) = (field(name) as? TextView)?.let { view ->
+            Tint({ view.textColors }, { color -> color?.let { view.setTextColor(it) } })
+        }
+
+        private val title = textTint("titleText")
+        private val artist = textTint("artistText")
+        private val timeTints = listOfNotNull(textTint("elapsedTimeView"), textTint("totalTimeView"))
+        private val iconTints = (listOf("seamlessIcon") + (0..4).map { "action$it" })
+            .mapNotNull { field(it) as? ImageView }
+            .map { view -> Tint({ view.imageTintList }, { view.imageTintList = it }) }
+        private val nativeSeekBar = field("seekBar") as? SeekBar
+        private var coloredSeekBar: SeekBar? = null
+        private var seekBarTints = emptyList<Tint>()
+
+        fun hasRequestedArtwork(packageName: String, artwork: Icon?, artworkChanged: Boolean?): Boolean {
+            val previous = requestedArtwork
+            if (previous == null || artwork == null) {
+                return previous == null && artwork == null && requestedPackage == packageName
+            }
+            if (previous === artwork) return true
+            if (previous.type != artwork.type) return false
+            return when (artwork.type) {
+                Icon.TYPE_BITMAP, Icon.TYPE_ADAPTIVE_BITMAP -> artworkChanged == false
+                Icon.TYPE_URI, Icon.TYPE_URI_ADAPTIVE_BITMAP -> previous.uri == artwork.uri
+                Icon.TYPE_RESOURCE -> previous.resPackage == artwork.resPackage && previous.resId == artwork.resId
+                else -> sameIcon?.invoke(previous, artwork) ?: (artworkChanged == false)
+            }
+        }
+
+        fun beginRequest(packageName: String, artwork: Icon?): Long {
+            requestedPackage = packageName
+            requestedArtwork = artwork
+            return ++request
+        }
+
+        fun applyForeground() {
+            val config = colors ?: return
+            val primary = ColorStateList.valueOf(config.textPrimary)
+            title?.apply(primary)
+            artist?.apply(ColorStateList.valueOf(config.textSecondary))
+            iconTints.forEach { it.apply(primary) }
+            timeTints.forEach { it.apply(primary) }
+
+            val seekBar = holder.realSeekBar ?: nativeSeekBar
+            if (coloredSeekBar !== seekBar) {
+                seekBarTints.forEach(Tint::restore)
+                coloredSeekBar = seekBar
+                seekBarTints = seekBar?.let { view ->
+                    listOf(
+                        Tint({ view.thumbTintList }, { view.thumbTintList = it }),
+                        Tint({ view.progressTintList }, { view.progressTintList = it }),
+                        Tint({ view.progressBackgroundTintList }, { view.progressBackgroundTintList = it }),
+                    )
+                }.orEmpty()
+            }
+            seekBarTints.forEach { it.apply(primary) }
+        }
+
+        fun setPullDownOffset(offset: Float) {
+            pullDownOffset = offset
+            val overlay = image ?: return
+            if (!island) return
+            val height = background.height
+            overlay.pivotY = 0f
+            overlay.scaleY = if (height > 0) (height + offset) / height else 1f
+        }
+
+        private fun addOverlay(): ImageView? {
+            val parent = background.parent as? ViewGroup ?: return null
+            val index = parent.indexOfChild(background)
+            if (index < 0 || background.id == View.NO_ID) return null
+            val clone = ConstraintSetCompat.clone ?: return null
+            val connect = ConstraintSetCompat.connect ?: return null
+            val apply = ConstraintSetCompat.applyTo ?: return null
+            val outline = if (island) background.outlineProvider else notificationOutline()
+            val overlay = ImageView(background.context).apply {
+                id = View.generateViewId()
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                id = media_bg
-                layoutParams = ViewGroup.LayoutParams(0, 0)
-            }.also {
-                val parent = titleText.parent as? ViewGroup ?: return@also
-                val index: Int
-                if (mediaBgView != null) {
-                    index = (parent.indexOfChild(mediaBgView) + 1).coerceIn(0, parent.childCount)
-                    it.outlineProvider = object : ViewOutlineProvider() {
-                        override fun getOutline(p0: View?, p1: Outline?) {
-                            val cornerRadius = p0?.context?.resources?.getDimension(media_control_bg_radius) ?: return
-                            p1?.setRoundRect(0, 0, p0.width, p0.height, cornerRadius)
-                        }
-                    }
-                    it.clipToOutline = true
-                } else {
-                    index = 0
+                outlineProvider = outline
+                clipToOutline = true
+                if (!island && notificationPrefs.animation == true) setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            }
+            try {
+                parent.addView(overlay, index + 1, ViewGroup.LayoutParams(0, 0))
+                val constraints = ConstraintSetCompat.ctorConstraintSet.newInstance()
+                clone.invoke(constraints, parent)
+                for (edge in intArrayOf(ConstraintSet.START, ConstraintSet.END, ConstraintSet.TOP, ConstraintSet.BOTTOM)) {
+                    connect.invoke(constraints, overlay.id, edge, background.id, edge)
                 }
-                parent.addView(it, index)
-                parent.removeView(mediaBgView)
-                val constraintSet = ctorConstraintSet.newInstance()
-                clone?.invoke(constraintSet, parent)
-                connect?.invoke(constraintSet, media_bg, ConstraintSet.LEFT, ConstraintSet.PARENT_ID, ConstraintSet.LEFT)
-                connect?.invoke(constraintSet, media_bg, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
-                connect?.invoke(constraintSet, media_bg, ConstraintSet.RIGHT, ConstraintSet.PARENT_ID, ConstraintSet.RIGHT)
-                connect?.invoke(constraintSet, media_bg, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
-                setVisibility?.invoke(constraintSet, media_bg_view, View.GONE)
-                applyTo?.invoke(constraintSet, parent)
+                apply.invoke(constraints, parent)
+            } catch (failure: Throwable) {
+                if (overlay.parent === parent) parent.removeView(overlay)
+                throw failure
             }
-        } else {
-            mediaBg = getMediaViewHolderField("mediaBg", false)?.get(mMediaViewHolder) as? ImageView ?: return null
-            mediaBg.outlineProvider = ncOutlineProvider
-            mediaBg.clipToOutline = true
-            mediaBg.invalidateOutline()
-            if (ncBackgroundAnim) {
-                mediaBg.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            }
+            return overlay
         }
 
-        return MiuiMediaViewHolderWrapper(
-            mMediaViewHolder.hashCode(),
-            titleText,
-            artistText,
-            albumView,
-            mediaBg,
-            seamlessIcon,
-            action0,
-            action1,
-            action2,
-            action3,
-            action4,
-            elapsedTimeView,
-            totalTimeView,
-            realSeekBar ?: seekBar,
-        ).also {
-            mMediaViewHolder.viewHolderWrapper = it
+        fun display(processor: BgProcessor, frame: Frame, skipIntro: Boolean): Boolean {
+            val target = image ?: addOverlay() ?: return false
+            image = target
+            val existing = drawable
+            val custom = existing ?: processor.createBackground(frame.artwork, frame.colors).apply {
+                setResizeAnim(!island)
+            }
+            custom.setBounds(0, 0, frame.width, frame.height)
+            drawable = custom
+            target.setImageDrawable(custom)
+            if (existing != null) custom.updateAlbumCover(frame.artwork, frame.colors, skipIntro || !target.isShown)
+            // SystemUI keeps updating the original material underneath. Hide it while the custom frame is visible.
+            if (!background.isInvisible) originalVisibility = background.visibility
+            background.visibility = View.INVISIBLE
+            if (island) setPullDownOffset(pullDownOffset)
+            colors = frame.colors
+            applyForeground()
+            return true
+        }
+
+        private fun notificationOutline(): ViewOutlineProvider? {
+            val radius = notification_item_bg_radius.takeIf { it != 0 }
+                ?: background.context.getResId("notification_item_bg_radius", "dimen", Scope.SYSTEM_UI)
+            return if (radius != 0) NotificationOutline(radius) else background.outlineProvider
+        }
+
+        fun clearArtwork() {
+            if (requestedPackage == null && image == null) return
+            ++request
+            HostExecutor.cancel(taskTag)
+            requestedPackage = null
+            requestedArtwork = null
+            image?.let { target ->
+                target.setImageDrawable(null)
+                (target.parent as? ViewGroup)?.removeView(target)
+                originalVisibility?.let {
+                    if (background.isInvisible) background.visibility = it
+                }
+            }
+            image = null
+            drawable = null
+            originalVisibility = null
+            colors = null
+            title?.restore()
+            artist?.restore()
+            (iconTints + timeTints + seekBarTints).forEach(Tint::restore)
+            seekBarTints = emptyList()
+            coloredSeekBar = null
+        }
+
+        fun release() {
+            runCatching(::clearArtwork).onFailure { e(it) { "Failed to restore a media background" } }
         }
     }
 
-    private fun finiMediaViewHolder(isDynamicIsland: Boolean) {
-        if (isDynamicIsland) {
-            diPlayerConfig.mArtworkDrawable = null
-            diPlayerConfig.mIsArtworkBound = false
-            diPlayerConfig.mCurrentPkgName = ""
-            diPlayerConfigDummy.mArtworkDrawable = null
-            diPlayerConfigDummy.mIsArtworkBound = false
-            diPlayerConfigDummy.mCurrentPkgName = ""
-        } else {
-            ncPlayerConfig.mArtworkDrawable = null
-            ncPlayerConfig.mIsArtworkBound = false
-            ncPlayerConfig.mCurrentPkgName = ""
+    private class Frame(val artwork: Drawable, val colors: MediaViewColorConfig, val width: Int, val height: Int)
+
+    private fun render(
+        host: Host, player: Player, surface: Surface, context: Context,
+        packageName: String, artwork: Icon?, skipIntro: Boolean,
+    ) {
+        val activation = captureActivation()
+        val request = surface.beginRequest(packageName, artwork)
+        val width = surface.background.measuredWidth
+        val height = surface.background.measuredHeight
+        HostExecutor.execute(tag = surface.taskTag, backgroundTask = {
+            runCatching { prepareFrame(host.processor, context, packageName, artwork, width, height) }
+        }) { prepared ->
+            if (!isCurrentActivation(activation) || request != surface.request) return@execute
+            val owner = player.owner.get() ?: return@execute
+            val currentHolder = when (surface) {
+                player.main -> host.holder?.get(owner)
+                player.dummy -> host.dummyHolder?.get(owner)
+                else -> null
+            }
+            if (currentHolder !== surface.holder) return@execute
+            val frame = prepared.onFailure { e(it) { "Failed to prepare a custom media background" } }.getOrNull()
+            val displayed = frame != null && runCatching { surface.display(host.processor, frame, skipIntro) }
+                .onFailure { e(it) { "Failed to display a custom media background" } }.getOrDefault(false)
+            if (!displayed) surface.clearArtwork()
         }
-        releaseCachedWallpaperColor()
     }
 
-    private fun updateForegroundColors(holder: MiuiMediaViewHolderWrapper, colorConfig: MediaViewColorConfig) {
-        val primaryColorStateList = ColorStateList.valueOf(colorConfig.textPrimary)
-        holder.titleText.setTextColor(colorConfig.textPrimary)
-        holder.artistText.setTextColor(colorConfig.textSecondary)
-        holder.seamlessIcon.imageTintList = primaryColorStateList
-        holder.action0.imageTintList = primaryColorStateList
-        holder.action1.imageTintList = primaryColorStateList
-        holder.action2.imageTintList = primaryColorStateList
-        holder.action3.imageTintList = primaryColorStateList
-        holder.action4.imageTintList = primaryColorStateList
-        holder.seekBar.thumbTintList = primaryColorStateList
-        holder.seekBar.progressTintList = primaryColorStateList
-        holder.seekBar.progressBackgroundTintList = primaryColorStateList
-        holder.elapsedTimeView.setTextColor(colorConfig.textPrimary)
-        holder.totalTimeView.setTextColor(colorConfig.textPrimary)
+    private fun prepareFrame(
+        processor: BgProcessor, context: Context, packageName: String, artwork: Icon?, measuredWidth: Int, measuredHeight: Int,
+    ): Frame? {
+        val cover = artwork?.let { runCatching { it.loadDrawable(context) }.getOrNull() }
+        val source = cover ?: runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+            ?: return null
+        val width = measuredWidth.takeIf { it > 0 } ?: source.intrinsicWidth.coerceAtLeast(1)
+        val height = measuredHeight.takeIf { it > 0 } ?: source.intrinsicHeight.coerceAtLeast(1)
+        val colors = runCatching {
+            val wallpaper = (if (cover != null) context.getCachedWallpaperColor(artwork) else null)
+                ?: WallpaperColors.fromDrawable(source)
+            getColors(processor, source, wallpaper)
+        }.getOrDefault(defaultColorConfig)
+        val processed = processor.processAlbumCover(source, colors, context, width, height)
+        return Frame(processed, colors, width, height)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    fun updateBackground(context: Context, artwork: Icon?, pkgName: String, holder: MiuiMediaViewHolderWrapper, type: PlayerType) {
-        val artworkLayer = artwork?.loadDrawable(context) ?: return
-        val processor: BgProcessor
-        val playerConfig: PlayerConfig
-        val allowResizeAnim: Boolean
-        when (type) {
-            PlayerType.NOTIFICATION_CANTER -> {
-                processor = ncProcessor ?: return
-                playerConfig = ncPlayerConfig
-                allowResizeAnim = true
+    private fun getColors(processor: BgProcessor, artwork: Drawable, wallpaper: WallpaperColors): MediaViewColorConfig {
+        val scheme = ctorColorScheme?.newInstance(wallpaper, true, ENUM_STYLE_CONTENT) ?: return defaultColorConfig
+        val shades = fldTonalPaletteAllShades ?: return defaultColorConfig
+        val palettes = listOf(fldColorSchemeNeutral1, fldColorSchemeNeutral2, fldColorSchemeAccent1, fldColorSchemeAccent2)
+            .map { field ->
+                val palette = field?.get(scheme) ?: return defaultColorConfig
+                val colors = shades.get(palette) ?: return defaultColorConfig
+                if (colors.size < 10 || colors.any { it == null }) return defaultColorConfig
+                colors.filterNotNull()
             }
-            PlayerType.DYNAMIC_ISLAND -> {
-                processor = diProcessor ?: return
-                playerConfig = diPlayerConfig
-                allowResizeAnim = false
-            }
-            PlayerType.DUMMY_DYNAMIC_ISLAND -> {
-                processor = diProcessor ?: return
-                playerConfig = diPlayerConfigDummy
-                allowResizeAnim = false
-            }
-        }
-        val reqId = playerConfig.mArtworkNextBindRequestId++
-        // Update album cover image
-        holder.albumView.setImageDrawable(artworkLayer)
-        // Capture width & height from views in foreground for artwork scaling in background
-        val width: Int
-        val height: Int
-        if (holder.mediaBg.measuredWidth == 0 || holder.mediaBg.measuredHeight == 0) {
-            if (playerConfig.lastWidth == 0 || playerConfig.lastHeight == 0) {
-                width = artworkLayer.intrinsicWidth
-                height = artworkLayer.intrinsicHeight
-            } else {
-                width = playerConfig.lastWidth
-                height = playerConfig.lastHeight
-            }
-        } else {
-            width = holder.mediaBg.measuredWidth
-            height = holder.mediaBg.measuredHeight
-            playerConfig.lastWidth = width
-            playerConfig.lastHeight = height
-        }
-        // Override colors set by the original method
-        updateForegroundColors(holder, playerConfig.mCurrColorConfig)
-
-        HostExecutor.execute(
-            tag = type,
-            backgroundTask = {
-                // Album art
-                val mutableColorScheme: Any?
-                val artworkDrawable: Drawable
-                val wallpaperColors = context.getCachedWallpaperColor(artwork)
-                if (wallpaperColors != null) {
-                    mutableColorScheme = ctorColorScheme?.newInstance(wallpaperColors, true, ENUM_STYLE_CONTENT)
-                    artworkDrawable = context.getScaledBackground(artwork, height, height) ?: Color.TRANSPARENT.toDrawable()
-                } else {
-                    // If there's no artwork, use colors from the app icon
-                    artworkDrawable = Color.TRANSPARENT.toDrawable()
-                    try {
-                        val icon = context.packageManager.getApplicationIcon(pkgName)
-                        mutableColorScheme = ctorColorScheme?.newInstance(WallpaperColors.fromDrawable(icon), true, ENUM_STYLE_CONTENT)?: throw Exception()
-                    } catch (e: Exception) {
-                        e(e) { "application not found!" }
-                        return@execute null
-                    }
-                }
-                var colorConfig = defaultColorConfig.copy()
-                if (mutableColorScheme != null) {
-                    val neutral1 = fldTonalPaletteAllShades?.get(fldColorSchemeNeutral1!!.get(mutableColorScheme)) as? List<Int>
-                    val neutral2 = fldTonalPaletteAllShades?.get(fldColorSchemeNeutral2!!.get(mutableColorScheme)) as? List<Int>
-                    val accent1 = fldTonalPaletteAllShades?.get(fldColorSchemeAccent1!!.get(mutableColorScheme)) as? List<Int>
-                    val accent2 = fldTonalPaletteAllShades?.get(fldColorSchemeAccent2!!.get(mutableColorScheme)) as? List<Int>
-                    if (neutral1 != null && neutral2 != null && accent1 != null && accent2 != null) {
-                        colorConfig = processor.convertToColorConfig(artworkDrawable, neutral1, neutral2, accent1, accent2)
-                    }
-                }
-                val processedArtwork = processor.processAlbumCover(
-                    artworkDrawable,
-                    colorConfig,
-                    context,
-                    width,
-                    height
-                )
-
-                return@execute Pair(colorConfig, processedArtwork)
-            },
-            runOnMain = true
-        ) { pair ->
-            if (reqId < playerConfig.mArtworkBoundId) {
-                return@execute
-            }
-
-            val colorConfig = pair.first
-            val processedArtwork = pair.second
-
-            if (playerConfig.mArtworkDrawable == null) {
-                playerConfig.mArtworkDrawable = processor.createBackground(processedArtwork, colorConfig).apply {
-                    setResizeAnim(allowResizeAnim)
-                }
-            }
-            playerConfig.mArtworkDrawable?.setBounds(0, 0, width, height)
-            playerConfig.mCurrentPkgName = pkgName
-
-            playerConfig.mArtworkBoundId = reqId
-
-            if (colorConfig != playerConfig.mCurrColorConfig) {
-                updateForegroundColors(holder, colorConfig)
-                playerConfig.mCurrColorConfig = colorConfig
-            }
-
-            // Bind the album view to the artwork or a transition drawable
-            holder.mediaBg.setPadding(0, 0, 0, 0)
-            holder.mediaBg.setImageDrawable(playerConfig.mArtworkDrawable)
-
-            if (holder.mediaBg.isShown) {
-                playerConfig.mArtworkDrawable?.updateAlbumCover(processedArtwork, colorConfig, false)
-            } else {
-                playerConfig.mArtworkDrawable?.updateAlbumCover(processedArtwork, colorConfig, true)
-            }
-            playerConfig.mIsArtworkBound = true
-        }
+        return processor.convertToColorConfig(artwork, palettes[0], palettes[1], palettes[2], palettes[3])
     }
 }

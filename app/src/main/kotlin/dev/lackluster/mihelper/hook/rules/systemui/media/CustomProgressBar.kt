@@ -316,8 +316,8 @@ internal object CustomProgressBar : BaseHooker() {
         }
 
         if (
-            (ncProgressStyle == 0 && (ncHyperProgressComet == true || ncHyperProgressWidth != 10.0f)) ||
-            (diProgressStyle == 0 && (diHyperProgressComet == false || diHyperProgressWidth != 10.0f))
+            (ncProgressStyle == 0 && (ncHyperProgressComet == true || ncHyperProgressWidth != Shared.ELM_HYPER_PROGRESS_WIDTH.get(false).default)) ||
+            (diProgressStyle == 0 && (diHyperProgressComet == false || diHyperProgressWidth != Shared.ELM_HYPER_PROGRESS_WIDTH.get(true).default))
         ) {
             clzHyperProgressSeekBar?.apply {
                 val fldProgressMode = resolve().firstFieldOrNull {

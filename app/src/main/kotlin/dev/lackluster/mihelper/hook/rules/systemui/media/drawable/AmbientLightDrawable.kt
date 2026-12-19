@@ -82,8 +82,10 @@ class AmbientLightDrawable(
         invalidateSelf()
     }
 
-    fun start() {
-        startTime = SystemClock.elapsedRealtime()
+    fun start(skipIntro: Boolean = false) {
+        // A restored, paused player must not freeze at the transparent start of the fade.
+        val intro = if (skipIntro) LIGHT_ANIM_DURATION.toLong() else 0L
+        startTime = SystemClock.elapsedRealtime() - intro
         resume()
     }
 
