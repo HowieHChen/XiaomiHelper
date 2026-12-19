@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface ModuleSettingsAction {
     object RequestExportBackup : ModuleSettingsAction
@@ -83,7 +84,7 @@ class ModuleSettingsViewModel(
         _uiState.value = ViewState.Idle
         if (currentState is ViewState.Success && currentState.data.requireRestart) {
             viewModelScope.launch {
-                delay(500)
+                delay(500.milliseconds)
                 _uiEvent.send(ModuleSettingsEvent.RestartApp)
             }
         }

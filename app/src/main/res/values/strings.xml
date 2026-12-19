@@ -274,6 +274,8 @@
     <string name="systemui_control_hide_carrier_hd">Hide HD</string>
     <string name="systemui_control_hide_carrier_hd_tips">Hide the HD icon next to the carrier label</string>
     <string name="systemui_control_hide_edit">Hide edit button</string>
+    <string name="systemui_control_device_one_row">Single-row Xiaomi Smart Hub</string>
+    <string name="systemui_control_device_one_row_tips">Show up to 3 smart devices in Xiaomi Smart Hub</string>
     <string name="ui_title_systemui_others" translatable="false">@string/common_others</string>
     <string name="systemui_others_monet_overlay">Customize theme color</string>
     <string name="systemui_others_monet_overlay_tips">Customize theme colors instead of fetching colors from system wallpaper</string>
@@ -784,6 +786,11 @@
     <string name="icon_detail_stacked_large_type_hide_wifi">Hide when WLAN is available</string>
     <string name="icon_detail_stacked_large_type_size">Font size (Standalone network type)</string>
     <string name="icon_detail_stacked_large_type_weight">Font weight (Standalone network type)</string>
+    <string name="icon_detail_single_signal_width">Single SIM signal width</string>
+    <string name="icon_detail_stacked_signal_width">Dual SIM signal width</string>
+    <string name="icon_detail_large_type_width">Standalone network type width</string>
+    <string name="icon_detail_wifi_signal_width">Wi-Fi signal width</string>
+    <string name="icon_detail_fixed_width_tips">Maximum width is %1$d dp, excluding padding. Use 0 or less for automatic width. Content is centered and clipped to fit.</string>
     <string name="icon_detail_stacked_large_type_vertical_offset">Vertical offset</string>
     <string name="icon_detail_stacked_large_type_vertical_offset_tips">Control the vertical offset of the icon. Positive values move it downward, negative values move it upward.</string>
     <!-- IconDetailPage - WLAN -->

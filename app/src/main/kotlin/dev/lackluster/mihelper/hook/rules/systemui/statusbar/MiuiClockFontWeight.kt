@@ -404,10 +404,6 @@ object MiuiClockFontWeight : BaseHooker() {
         }
     }
 
-    override fun onStop() {
-
-    }
-
     private fun checkState() {
         val newConfig = ClockStyleConfig.getCurrentConfig()
         clockStyleConfig = newConfig

@@ -11,6 +11,8 @@ class GhostThumb(private val w: Int, private val h: Int) : Drawable() {
     override fun draw(canvas: Canvas) {}
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(cf: ColorFilter?) {}
-    @Deprecated("Deprecated in Java")
+    @Deprecated("Deprecated in Java",
+        ReplaceWith("PixelFormat.TRANSLUCENT", "android.graphics.PixelFormat")
+    )
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }

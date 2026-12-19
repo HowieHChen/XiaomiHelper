@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import androidx.annotation.Keep
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.hook.utils.toTyped
+import com.highcapable.kavaref.extension.toClass
 
 @Keep
 object SystemProperties {
@@ -14,7 +15,7 @@ object SystemProperties {
     private val clzSystemProperties by lazy {
         try {
             @SuppressLint("PrivateApi")
-            Class.forName("android.os.SystemProperties")
+            "android.os.SystemProperties".toClass()
         } catch (e: Exception) {
             MLog.e(TAG, e) { "android.os.SystemProperties class not found" }
             null

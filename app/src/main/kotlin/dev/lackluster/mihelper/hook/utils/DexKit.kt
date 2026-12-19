@@ -21,6 +21,7 @@ import org.luckypray.dexkit.wrap.DexMethod
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.highcapable.kavaref.extension.toClass
 
 object DexKit {
     private const val FILE_NAME = "hyper_helper_dexkit"
@@ -215,7 +216,7 @@ object DexKit {
     @SuppressLint("PrivateApi")
     private fun systemContext(): Context? {
         return try {
-            val activityThreadClass = Class.forName("android.app.ActivityThread")
+            val activityThreadClass = "android.app.ActivityThread".toClass()
             val currentActivityThread = activityThreadClass.getMethod("currentActivityThread").invoke(null)
             activityThreadClass.getMethod("getSystemContext").invoke(currentActivityThread) as Context?
         } catch (_: Exception) {

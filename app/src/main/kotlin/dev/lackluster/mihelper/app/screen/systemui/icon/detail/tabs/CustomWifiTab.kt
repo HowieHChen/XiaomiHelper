@@ -79,6 +79,10 @@ fun LazyListScope.customWifiTabContent(
             min = 0.5f,
             max = 1.5f,
         )
+        SignalWidthPreference(
+            key = Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_WIDTH,
+            title = stringResource(R.string.icon_detail_wifi_signal_width),
+        )
         EditTextPreference(
             key = Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_PADDING_START,
             title = stringResource(R.string.icon_detail_wifi_padding_start),

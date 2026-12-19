@@ -87,9 +87,15 @@ internal class WifiIconRenderEngine private constructor(
         val paddingLeft = if (isRtl) paddingEnd else paddingStart
         val paddingRight = if (isRtl) paddingStart else paddingEnd
 
-        val bitmap = createBitmap(contentWidth + paddingLeft + paddingRight, iconHeightPx, Bitmap.Config.ALPHA_8)
+        val slotWidth = if (config.widthDp > 0f) {
+            (config.widthDp * currentDensity).roundToInt().coerceAtLeast(1)
+        } else contentWidth
+        val bitmap = createBitmap(slotWidth + paddingLeft + paddingRight, iconHeightPx, Bitmap.Config.ALPHA_8)
         Canvas(bitmap).apply {
-            translate(paddingLeft.toFloat(), (iconHeightPx - contentHeight) / 2f)
+            if (config.widthDp > 0f) {
+                clipRect(paddingLeft, 0, paddingLeft + slotWidth, iconHeightPx)
+            }
+            translate(paddingLeft + (slotWidth - contentWidth) / 2f, (iconHeightPx - contentHeight) / 2f)
             scale(contentWidth.toFloat() / picture.width, contentHeight.toFloat() / picture.height)
             drawPicture(picture)
         }

@@ -7,7 +7,7 @@ import dev.lackluster.mihelper.utils.Device
 
 object Preferences {
     const val NAME = "config"
-    const val VERSION = 10
+    const val VERSION = 11
 
     val BACKUP_BLACKLIST by lazy {
         listOf(
@@ -291,6 +291,7 @@ object Preferences {
 
         object Plugin {
             val CONTROL_CENTER_HIDE_EDIT = PreferenceKey("sys_plugin_cc_hide_edit", false)
+            val CONTROL_CENTER_DEVICE_ONE_ROW = PreferenceKey("sys_plugin_cc_one_row", false)
             val LOCKSCREEN_AUTO_FLASH_ON = PreferenceKey("sys_plugin_flash_on", false)
             val DISABLE_ISLAND_NOTIF_WHITELIST = PreferenceKey("sys_plugin_island_whitelist", false)
             val DISABLE_ISLAND_MEDIA_WHITELIST = PreferenceKey("sys_plugin_island_media_whitelist", false)
@@ -490,6 +491,8 @@ object Preferences {
                 val SIGNAL_ALPHA_BG = PreferenceKey("icon_tuner_stacked_icon_alpha_bg", 0.4f)
                 val SIGNAL_ALPHA_ERROR = PreferenceKey("icon_tuner_stacked_icon_alpha_error", 0.2f)
                 val SIGNAL_SCALE = PreferenceKey("icon_tuner_stacked_icon_scale", 1.0f)
+                val SINGLE_SIGNAL_WIDTH = PreferenceKey("icon_tuner_single_signal_width", -1.0f)
+                val STACKED_SIGNAL_WIDTH = PreferenceKey("icon_tuner_stacked_signal_width", -1.0f)
                 val SIGNAL_PADDING_START = PreferenceKey("icon_tuner_stacked_icon_padding_start", 0.0f)
                 val SIGNAL_PADDING_END = PreferenceKey("icon_tuner_stacked_icon_padding_end", 0.0f)
 
@@ -502,6 +505,7 @@ object Preferences {
                 val LARGE_TYPE_HIDE_WHEN_WIFI = PreferenceKey("icon_tuner_stacked_type_hide_wifi", false)
                 val LARGE_TYPE_SIZE = PreferenceKey("icon_tuner_stacked_type_size_val", 14.0f)
                 val LARGE_TYPE_FONT_WEIGHT = PreferenceKey("sb_font_stacked_type_single_weight", 400)
+                val LARGE_TYPE_WIDTH = PreferenceKey("icon_tuner_stacked_type_width", -1.0f)
                 val LARGE_TYPE_PADDING_START_VAL = PreferenceKey("icon_tuner_stacked_type_padding_left_val", 2.0f)
                 val LARGE_TYPE_PADDING_END_VAL = PreferenceKey("icon_tuner_stacked_type_padding_right_val", 2.0f)
                 val LARGE_TYPE_VERTICAL_OFFSET = PreferenceKey("icon_tuner_stacked_type_v_offset", 0.0f)
@@ -523,6 +527,7 @@ object Preferences {
                 val SIGNAL_ALPHA_FG = PreferenceKey("custom_wifi_signal_alpha_fg", 1.0f)
                 val SIGNAL_ALPHA_BG = PreferenceKey("custom_wifi_signal_alpha_bg", 0.4f)
                 val SIGNAL_SCALE = PreferenceKey("custom_wifi_signal_scale", 1.0f)
+                val SIGNAL_WIDTH = PreferenceKey("custom_wifi_signal_width", -1.0f)
                 val SIGNAL_PADDING_START = PreferenceKey("custom_wifi_signal_padding_start", 0.0f)
                 val SIGNAL_PADDING_END = PreferenceKey("custom_wifi_signal_padding_end", 0.0f)
 

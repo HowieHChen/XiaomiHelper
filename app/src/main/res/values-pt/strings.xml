@@ -389,7 +389,6 @@
     <string name="icon_detail_cellular_hide_vowifi">Ocultar ícone VoWiFi</string>
     <string name="icon_detail_cellular_hide_volte">Ocultar ícone VoLTE</string>
     <string name="icon_detail_cellular_hide_volte_no_service">Ocultar chamada em HD sem ícone de serviço</string>
-    <string name="icon_detail_wifi_hide_standard">Ocultar ícone padrão de Wi-Fi</string>
     <string name="icon_detail_wifi_hide_activity">Ocultar ícone de atividade Wi-Fi</string>
     <string name="icon_detail_battery_layout_custom">Personalizar preenchimento do ícone da pilha</string>
     <string name="icon_detail_battery_padding_start">Preenchimento esquerdo</string>

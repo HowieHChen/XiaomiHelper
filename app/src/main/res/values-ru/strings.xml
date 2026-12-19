@@ -293,7 +293,6 @@
     <string name="icon_detail_stacked_type_font_tips">Тексты с обозначениями 4G+, 5G+, 5GA и LTE будут отображаться в сжатом стиле с использованием шрифтов MiSans или SF Pro</string>
     <string name="icon_detail_stacked_type_font_width_condensed">Уменьшенная ширина шрифта</string>
     <string name="icon_detail_wifi_hide_activity">Скрыть активность в сети WLAN</string>
-    <string name="icon_detail_wifi_hide_standard">Скрыть стандарт Wi-Fi</string>
     <string name="icon_detail_wifi_hide_unavailable">Скрывать значок WLAN, когда сеть недоступна</string>
     <string name="icon_detail_wifi_right_activity">Выровнять элементы WLAN вправо</string>
     <string name="icon_tuner_compound_icon">Комбинированный значок</string>

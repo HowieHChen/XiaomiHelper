@@ -221,7 +221,6 @@
     <string name="icon_detail_cellular_hide_volte_no_service">HD通話のサービスなしアイコンを非表示にする</string>
     <string name="icon_tuner_network_wifi">Wi-Fiアイコン</string>
     <string name="icon_detail_wifi_hide_activity">Wi-Fiアクティビティアイコンを非表示にする</string>
-    <string name="icon_detail_wifi_hide_standard">Wi-Fiタイプアイコンを非表示にする</string>
     <string name="icon_tuner_network_hotspot">ホットスポットアイコン</string>
     <string name="icon_detail_battery_percent_mark_style">パーセンテージのシンボル</string>
     <string name="icon_detail_battery_percent_mark_style_uni">番号のスタイル</string>

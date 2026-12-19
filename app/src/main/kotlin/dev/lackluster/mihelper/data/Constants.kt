@@ -17,6 +17,9 @@ object Constants {
     const val ACTION_SCROLL_TO_TOP = ACTION_PREFIX + "SYSTEM_ACTION_SCROLL_TOP"
     const val ACTION_PIN_TO_REAR_SCREEN = ACTION_PREFIX + "PIN_TO_REAR_SCREEN"
 
+    // Bound bitmap allocations for accidental or imported oversized signal widths.
+    const val MAX_SIGNAL_WIDTH_DP = 100f
+
     const val BACKUP_FILE_PREFIX = "hyper_helper_backup_"
 
     const val UI_MODE_TYPE_SCALE_EXTRA_SMALL = 10 // 0.9f

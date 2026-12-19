@@ -14,6 +14,8 @@ data class SignalIconState(
     val alphaBg: Float = 0.4f,
     val alphaError: Float = 0.2f,
     val scale: Float = 1.0f,
+    val singleWidth: Float = -1f,
+    val stackedWidth: Float = -1f,
     val paddingStart: Float = 0.0f,
     val paddingEnd: Float = 0.0f,
 )
@@ -35,6 +37,7 @@ data class SmallTypeState(
 data class LargeTypeState(
     val size: Float = 14f,
     val weight: Int = 400,
+    val width: Float = -1f,
     val paddingStart: Float = 2f,
     val paddingEnd: Float = 2f,
     val verticalOffset: Float = 0f,

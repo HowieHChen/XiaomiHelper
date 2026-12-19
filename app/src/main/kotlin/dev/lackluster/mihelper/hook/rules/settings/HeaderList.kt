@@ -38,7 +38,7 @@ import dev.lackluster.mihelper.R
 import dev.lackluster.mihelper.app.MainActivity
 import dev.lackluster.mihelper.data.Scope
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.e
@@ -46,7 +46,7 @@ import dev.lackluster.mihelper.hook.utils.toTyped
 import dev.lackluster.mihelper.utils.Device
 import dev.lackluster.mihelper.utils.factory.getResId
 
-object HeaderList : StaticHooker() {
+object HeaderList : BaseHooker() {
     override val supportsHotReload: Boolean = true
     override val supportsRuntimeToggle: Boolean = true
 

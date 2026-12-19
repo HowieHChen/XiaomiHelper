@@ -31,11 +31,11 @@ import dev.lackluster.mihelper.data.Constants.UI_MODE_TYPE_SCALE_MEDIUM
 import dev.lackluster.mihelper.data.Constants.UI_MODE_TYPE_SCALE_SMALL
 import dev.lackluster.mihelper.data.model.FontScaleConfig
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
+import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object FontScale : StaticHooker() {
+object FontScale : BaseHooker() {
     override val supportsHotReload: Boolean = true
     override val supportsRuntimeToggle: Boolean = true
 

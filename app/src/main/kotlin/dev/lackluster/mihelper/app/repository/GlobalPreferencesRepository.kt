@@ -169,17 +169,14 @@ class GlobalPreferencesRepository(
     private fun checkBackupFileValid(jsonObject: JSONObject): Boolean {
         val versionKey = Preferences.Module.SP_VERSION.name
 
-        if (!jsonObject.has(versionKey)) {
-            return true
-        }
-
-        return try {
+        return !jsonObject.has(versionKey) || try {
             when (val value = jsonObject.get(versionKey)) {
                 is Int -> true
                 is String -> {
                     val version = value.removePrefix("#i#").toInt()
                     version <= Preferences.VERSION
                 }
+
                 else -> false
             }
         } catch (_: Exception) {

@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.lackluster.mihelper.R
 import dev.lackluster.mihelper.app.repository.CustomWifiSignalState
-import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 @Composable
 fun CustomWifiSignalIcon(
@@ -45,23 +45,23 @@ fun CustomWifiSignalIcon(
     }
 
     BoxWithConstraints(Modifier.height(24.dp).padding(vertical = 2.dp)) {
-        val targetHeight = constraints.maxHeight.toFloat()
-        val pictureScale = targetHeight / picture.height.toFloat()
+        val targetHeight = constraints.maxHeight
         val iconScale = state.scale.coerceIn(0.5f, 1.5f)
-        val start = state.paddingStart.coerceAtLeast(0f) * density.density
-        val end = state.paddingEnd.coerceAtLeast(0f) * density.density
-        val paddingLeft = if (layoutDirection == LayoutDirection.Rtl) end else start
-        val paddingRight = if (layoutDirection == LayoutDirection.Rtl) start else end
-        val width = ceil(picture.width * pictureScale * iconScale) + paddingLeft + paddingRight
-        val offsetY = (targetHeight - targetHeight * iconScale) / 2f
+        val pictureHeight = (targetHeight * iconScale).roundToInt().coerceAtLeast(1)
+        val pictureWidth = (pictureHeight * (picture.width.toFloat() / picture.height)).roundToInt().coerceAtLeast(1)
+        val layout = SignalPreviewLayout(
+            pictureWidth.toFloat(), state.width, state.paddingStart, state.paddingEnd,
+            density.density, layoutDirection == LayoutDirection.Rtl,
+        )
+        val offsetY = (targetHeight - pictureHeight) / 2f
 
-        Canvas(Modifier.width(with(density) { width.toDp() }).fillMaxHeight()) {
+        Canvas(Modifier.width(with(density) { layout.width.toDp() }).fillMaxHeight()) {
             drawIntoCanvas { canvas ->
                 canvas.save()
-                canvas.translate(paddingLeft, offsetY)
-                canvas.scale(iconScale, iconScale)
+                layout.clip(canvas.nativeCanvas, size.height)
+                canvas.translate(layout.contentX, offsetY)
                 canvas.save()
-                canvas.scale(pictureScale, pictureScale)
+                canvas.scale(pictureWidth.toFloat() / picture.width, pictureHeight.toFloat() / picture.height)
                 canvas.nativeCanvas.saveLayer(null, picturePaint)
                 canvas.nativeCanvas.drawPicture(picture)
                 canvas.nativeCanvas.restore()

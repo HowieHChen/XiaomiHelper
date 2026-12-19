@@ -44,7 +44,7 @@ abstract class MediaControlBgDrawable(
         invalidateSelf()
     }
 
-    @Deprecated("Deprecated in Java")
+    @Deprecated("Deprecated in Java", ReplaceWith("background.opacity"))
     override fun getOpacity(): Int {
         return background.opacity
     }

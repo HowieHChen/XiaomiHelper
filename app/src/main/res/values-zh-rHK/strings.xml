@@ -525,7 +525,6 @@
     <string name="icon_detail_cellular_hide_volte">隱藏 VoLTE 圖示</string>
     <string name="icon_detail_cellular_hide_volte_no_service">隱藏 VoLTE 無服務 圖示</string>
     <string name="icon_detail_cellular_hide_speech_hd">隱藏高清通話圖示</string>
-    <string name="icon_detail_wifi_hide_standard">隱藏 WLAN 標準</string>
     <string name="icon_detail_wifi_hide_activity">隱藏 WLAN 活動</string>
     <string name="icon_detail_wifi_right_activity">WLAN 活動右置</string>
     <string name="icon_detail_battery_bar_style">狀態欄電量樣式</string>
@@ -660,6 +659,11 @@
     <string name="systemui_notif_suppress_fold_tips">阻止系統將通知收納進“更多通知”</string>
     <string name="icon_detail_stacked_type_font_tips">使用 MiSans 或 SF Pro 時，4G+、5G+、5GA、LTE 文本將顯示為窄體</string>
     <string name="icon_detail_stacked_type_font_width_condensed">窄體字寬度</string>
+    <string name="icon_detail_single_signal_width">單卡訊號圖示寬度</string>
+    <string name="icon_detail_stacked_signal_width">雙卡訊號圖示寬度</string>
+    <string name="icon_detail_large_type_width">獨立移動網絡類型圖示寬度</string>
+    <string name="icon_detail_wifi_signal_width">Wi-Fi 訊號圖示寬度</string>
+    <string name="icon_detail_fixed_width_tips">最大寬度為 %1$d dp，不含內邊距。小於或等於 0 時使用實際寬度。指定寬度後內容水平置中，超出部分裁切。</string>
     <string name="icon_detail_stacked_large_type_vertical_offset">垂直偏移</string>
     <string name="icon_detail_stacked_large_type_vertical_offset_tips">控制圖示的垂直偏移量。正值向下移動圖示，負值向上移動圖示。</string>
     <string name="icon_tuner_stacked_mobile_icon_tips">只有一張 SIM 卡時將回退到單行顯示模式</string>

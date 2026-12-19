@@ -87,16 +87,16 @@ namespace mihelper {
                     std::optional<uint64_t> velocity_pool;
                     unsigned velocity_reads = 0;
                     bool returns_false = false;
-                    uint64_t end = fast;
-                    for (; end < fast + 256 && image.contains(end, 8, PF_R | PF_X); end += 4) {
-                        if (const auto value = pool_offset(c, end); value && *value != *constant) {
+                    uint64_t local_end = fast;
+                    for (; local_end < fast + 256 && image.contains(local_end, 8, PF_R | PF_X); local_end += 4) {
+                        if (const auto value = pool_offset(c, local_end); value && *value != *constant) {
                             if (!velocity_pool) velocity_pool = *value;
                             if (*velocity_pool == *value) ++velocity_reads;
                         }
-                        returns_false |= c.word(end) == 0x9100c2c0; // X0 = Dart false
-                        if (c.word(end) == 0xd65f03c0) break;
+                        returns_false |= c.word(local_end) == 0x9100c2c0; // X0 = Dart false
+                        if (c.word(local_end) == 0xd65f03c0) break;
                     }
-                    if (velocity_reads != 2 || !returns_false || c.word(end) != 0xd65f03c0)
+                    if (velocity_reads != 2 || !returns_false || c.word(local_end) != 0xd65f03c0)
                         continue;
                     if (found) return false;
                     found = pc;
@@ -105,7 +105,7 @@ namespace mihelper {
                     p.release_scale_register = rm(compare);
                     p.sites.back() = {pc, compare, RecentAction::ReleaseThreshold};
                     p.functions.push_back({pc - 40, pc + 8});
-                    p.functions.push_back({fast, end + 4});
+                    p.functions.push_back({fast, local_end + 4});
                 }
             }
             return found.has_value();

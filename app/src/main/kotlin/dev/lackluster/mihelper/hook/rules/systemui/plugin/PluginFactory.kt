@@ -93,7 +93,10 @@ object PluginFactory : BaseHooker() {
                     attach(IslandMediaWhitelist, loader)
                     attach(IslandNotificationWhitelist, loader)
                 }
-                CLASS_NAME_CONTROL_CENTER -> attach(HideEditButton, loader)
+                CLASS_NAME_CONTROL_CENTER -> {
+                    attach(HideEditButton, loader)
+                    attach(DeviceCenterOneRow, loader)
+                }
                 else -> return
             }
             pluginLoaders[component] = loader

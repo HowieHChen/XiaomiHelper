@@ -243,14 +243,18 @@ internal class CellularIconRenderEngine private constructor(
     private fun renderSingle(state: CellularIconState.SingleSignal, isRtl: Boolean): Icon? {
         val signalKey = state.level.toString()
         val signalBitmap = getL2SignalBitmap(signalKey) ?: return null
-        val finalBitmap = composeSignalAndType(signalBitmap, state.netType, singleTypeCenterPercent, isRtl)
+        val finalBitmap = composeSignalAndType(
+            signalBitmap, state.netType, singleTypeCenterPercent, isRtl, config.singleSignalWidthDp
+        )
         return Icon.createWithBitmap(finalBitmap)
     }
 
     private fun renderStacked(state: CellularIconState.StackedSignal, isRtl: Boolean): Icon? {
         val signalKey = "${state.sim1Level}_${state.sim2Level}"
         val signalBitmap = getL2SignalBitmap(signalKey) ?: return null
-        val finalBitmap = composeSignalAndType(signalBitmap, state.netType, stackedTypeCenterPercent, isRtl)
+        val finalBitmap = composeSignalAndType(
+            signalBitmap, state.netType, stackedTypeCenterPercent, isRtl, config.stackedSignalWidthDp
+        )
         return Icon.createWithBitmap(finalBitmap)
     }
 
@@ -315,8 +319,14 @@ internal class CellularIconRenderEngine private constructor(
         // 文本的实际物理高度 (从最高点到底部下沉点)
         val fontMetrics = textPaint.fontMetrics
 
-        // 图标的最终宽高 (向上取整防止边缘被裁切)
-        val bitmapWidth = (exactVisualTextWidth + actualPaddingLeftPx + actualPaddingRightPx).toInt()
+        val fixed = config.standaloneTypeWidthDp > 0f
+        val slotWidth = if (fixed) {
+            (config.standaloneTypeWidthDp * density).roundToInt().coerceAtLeast(1).toFloat()
+        } else exactVisualTextWidth
+        // Preserve fractional padding and truncation in automatic mode.
+        val left = if (fixed) actualPaddingLeftPx.roundToInt().toFloat() else actualPaddingLeftPx
+        val right = if (fixed) actualPaddingRightPx.roundToInt().toFloat() else actualPaddingRightPx
+        val bitmapWidth = (slotWidth + left + right).toInt()
         val bitmapHeight = currentIconHeightPx
 
         if (bitmapWidth <= 0 || bitmapHeight <= 0) return null
@@ -326,7 +336,8 @@ internal class CellularIconRenderEngine private constructor(
         val canvas = Canvas(bitmap)
 
         // 7. 计算完美的几何中心与垂直居中基线
-        val startX = actualPaddingLeftPx
+        if (fixed) canvas.clipRect(left, 0f, left + slotWidth, bitmapHeight.toFloat())
+        val startX = left + (slotWidth - exactVisualTextWidth) / 2f
         val verticalOffsetPx = config.standaloneTypeVerticalOffsetDp * density
         val centerY = (bitmapHeight / 2f) + verticalOffsetPx
         // Baseline 公式：中心点 Y 减去 (上浮与下沉的平均偏差)
@@ -359,6 +370,7 @@ internal class CellularIconRenderEngine private constructor(
         netType: String,
         centerPercent: PointF?,
         isRtl: Boolean,
+        widthDp: Float,
     ): Bitmap {
         val contentBitmap = composeSignalAndTypeContent(signalBitmap, netType, centerPercent)
         val paddingStartPx = (config.signalPaddingStartDp * currentDensity).roundToInt()
@@ -366,13 +378,20 @@ internal class CellularIconRenderEngine private constructor(
         val paddingLeftPx = if (isRtl) paddingEndPx else paddingStartPx
         val paddingRightPx = if (isRtl) paddingStartPx else paddingEndPx
         val bitmapHeight = currentIconHeightPx
-        val bitmapWidth = contentBitmap.width + paddingLeftPx + paddingRightPx
+        val slotWidth = if (widthDp > 0f) {
+            (widthDp * currentDensity).roundToInt().coerceAtLeast(1)
+        } else contentBitmap.width
+        val bitmapWidth = slotWidth + paddingLeftPx + paddingRightPx
         if (bitmapHeight <= 0 || bitmapWidth <= 0) return contentBitmap
 
         return createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ALPHA_8).also { bitmap ->
-            Canvas(bitmap).drawBitmap(
+            val canvas = Canvas(bitmap)
+            if (widthDp > 0f) {
+                canvas.clipRect(paddingLeftPx, 0, paddingLeftPx + slotWidth, bitmapHeight)
+            }
+            canvas.drawBitmap(
                 contentBitmap,
-                paddingLeftPx.toFloat(),
+                paddingLeftPx + (slotWidth - contentBitmap.width) / 2f,
                 (bitmapHeight - contentBitmap.height) / 2f,
                 null
             )

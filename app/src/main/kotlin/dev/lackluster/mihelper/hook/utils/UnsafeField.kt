@@ -44,9 +44,9 @@ internal fun Field.setStaticFinalWithUnsafe(value: Any?) {
         val methodName = when (it) {
             java.lang.Boolean.TYPE -> "putBoolean"
             java.lang.Byte.TYPE -> "putByte"
-            java.lang.Character.TYPE -> "putChar"
+            Character.TYPE -> "putChar"
             java.lang.Short.TYPE -> "putShort"
-            java.lang.Integer.TYPE -> "putInt"
+            Integer.TYPE -> "putInt"
             java.lang.Long.TYPE -> "putLong"
             java.lang.Float.TYPE -> "putFloat"
             java.lang.Double.TYPE -> "putDouble"

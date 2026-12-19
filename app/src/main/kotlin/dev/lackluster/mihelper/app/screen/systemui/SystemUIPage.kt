@@ -282,6 +282,11 @@ private fun SystemUIPageContent(
                 key = Preferences.SystemUI.Plugin.CONTROL_CENTER_HIDE_EDIT,
                 title = stringResource(R.string.systemui_control_hide_edit),
             )
+            SwitchPreference(
+                key = Preferences.SystemUI.Plugin.CONTROL_CENTER_DEVICE_ONE_ROW,
+                title = stringResource(R.string.systemui_control_device_one_row),
+                summary = stringResource(R.string.systemui_control_device_one_row_tips)
+            )
         }
         itemPreferenceGroup(
             titleRes = R.string.ui_title_systemui_others,

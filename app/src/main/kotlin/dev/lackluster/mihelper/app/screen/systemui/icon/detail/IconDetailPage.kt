@@ -2,11 +2,13 @@ package dev.lackluster.mihelper.app.screen.systemui.icon.detail
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -135,7 +137,8 @@ fun IconDetailPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .height(24.dp),
+                        .height(24.dp)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -148,6 +151,7 @@ fun IconDetailPage(
                             CustomSignalIcon(
                                 picture = stackedPictures["4_4"],
                                 anchor = stackedAnchor,
+                                widthDp = stackedState.signal.stackedWidth,
                                 netType = if (stackedState.small.showOnStacked) "5GA" else "",
                                 state = stackedState,
                                 fontUpdateTrigger = fontUpdateTrigger,
@@ -180,6 +184,7 @@ fun IconDetailPage(
                             CustomSignalIcon(
                                 picture = singlePictures["4"],
                                 anchor = singleAnchor,
+                                widthDp = stackedState.signal.singleWidth,
                                 netType = if (stackedState.small.showOnSingle) "5GA" else "",
                                 state = stackedState,
                                 fontUpdateTrigger = fontUpdateTrigger,
@@ -188,6 +193,7 @@ fun IconDetailPage(
                             CustomSignalIcon(
                                 picture = singlePictures["4"],
                                 anchor = singleAnchor,
+                                widthDp = stackedState.signal.singleWidth,
                                 netType = if (stackedState.small.showOnSingle) (if (stackedState.small.showRoaming) "R4G" else "4G") else "",
                                 state = stackedState,
                                 fontUpdateTrigger = fontUpdateTrigger,

@@ -51,7 +51,7 @@ data class SearchEngineItem(
         }
 
         fun encodeToString(searchEngineItem: SearchEngineItem): String {
-            return Json.Default.encodeToString(searchEngineItem)
+            return Json.encodeToString(searchEngineItem)
         }
     }
 }

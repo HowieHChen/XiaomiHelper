@@ -147,6 +147,14 @@ fun LazyListScope.stackedMobileTabContent(
             min = 0.5f,
             max = 1.5f,
         )
+        SignalWidthPreference(
+            key = Preferences.SystemUI.StatusBar.StackedMobile.SINGLE_SIGNAL_WIDTH,
+            title = stringResource(R.string.icon_detail_single_signal_width),
+        )
+        SignalWidthPreference(
+            key = Preferences.SystemUI.StatusBar.StackedMobile.STACKED_SIGNAL_WIDTH,
+            title = stringResource(R.string.icon_detail_stacked_signal_width),
+        )
         EditTextPreference(
             key = Preferences.SystemUI.StatusBar.StackedMobile.SIGNAL_PADDING_START,
             title = stringResource(R.string.icon_detail_battery_padding_start),
@@ -276,13 +284,19 @@ fun LazyListScope.stackedMobileTabContent(
             title = stringResource(R.string.icon_detail_stacked_large_type_vertical_offset),
             summary = stringResource(R.string.icon_detail_stacked_large_type_vertical_offset_tips),
         )
+        SignalWidthPreference(
+            key = Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_WIDTH,
+            title = stringResource(R.string.icon_detail_large_type_width),
+        )
         EditTextPreference(
             key = Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_PADDING_START_VAL,
             title = stringResource(R.string.icon_detail_battery_padding_start),
+            isValueValid = { it > 0.0f },
         )
         EditTextPreference(
             key = Preferences.SystemUI.StatusBar.StackedMobile.LARGE_TYPE_PADDING_END_VAL,
             title = stringResource(R.string.icon_detail_battery_padding_end),
+            isValueValid = { it > 0.0f },
         )
     }
 }

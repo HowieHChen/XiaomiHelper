@@ -580,7 +580,6 @@
     <string name="icon_detail_stacked_large_type_weight">Độ đậm phông chữ (Loại mạng độc lập)</string>
     <string name="icon_detail_stacked_large_type_vertical_offset">Độ lệch dọc</string>
     <string name="icon_detail_stacked_large_type_vertical_offset_tips">Kiểm soát độ lệch dọc của biểu tượng. Giá trị dương di chuyển nó xuống dưới, giá trị âm di chuyển nó lên trên.</string>
-    <string name="icon_detail_wifi_hide_standard">Ẩn chuẩn WLAN</string>
     <string name="icon_detail_wifi_hide_activity">Ẩn hoạt động WLAN</string>
     <string name="icon_detail_wifi_right_activity">Căn chỉnh hoạt động WLAN sang phải</string>
     <string name="icon_detail_wifi_hide_unavailable">Ẩn biểu tượng WLAN khi không khả dụng</string>

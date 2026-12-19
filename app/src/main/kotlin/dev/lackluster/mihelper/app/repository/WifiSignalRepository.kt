@@ -30,6 +30,7 @@ data class CustomWifiSignalState(
     val alphaFg: Float = 1f,
     val alphaBg: Float = 0.4f,
     val scale: Float = 1f,
+    val width: Float = -1f,
     val paddingStart: Float = 0f,
     val paddingEnd: Float = 0f,
 )
@@ -43,6 +44,7 @@ private val customWifiKeys: Set<PreferenceKey<*>> = setOf(
     Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_ALPHA_FG,
     Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_ALPHA_BG,
     Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_SCALE,
+    Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_WIDTH,
     Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_PADDING_START,
     Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_PADDING_END,
 )
@@ -121,6 +123,7 @@ class WifiSignalRepository(
         alphaFg = prefRepo.get(Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_ALPHA_FG).coerceIn(0f, 1f),
         alphaBg = prefRepo.get(Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_ALPHA_BG).coerceIn(0f, 1f),
         scale = prefRepo.get(Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_SCALE).coerceIn(0.5f, 1.5f),
+        width = prefRepo.get(Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_WIDTH),
         paddingStart = prefRepo.get(Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_PADDING_START).coerceAtLeast(0f),
         paddingEnd = prefRepo.get(Preferences.SystemUI.StatusBar.CustomWifi.SIGNAL_PADDING_END).coerceAtLeast(0f),
     )

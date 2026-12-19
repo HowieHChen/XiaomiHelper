@@ -179,10 +179,8 @@
     <string name="icon_detail_wifi_hide_activity">隐藏 WLAN 活动</string>
     <string name="icon_detail_cellular_hide_speech_hd">隐藏高清通话图标</string>
     <string name="icon_detail_wifi_standard">WLAN 标准</string>
-    <string name="icon_detail_wifi_standard_default">默认</string>
     <string name="icon_detail_wifi_standard_hide">始终隐藏</string>
     <string name="icon_detail_wifi_standard_show">始终显示</string>
-    <string name="icon_detail_wifi_standard_custom">自定义</string>
     <string name="icon_detail_wifi_standard_map">WLAN 标准映射</string>
     <string name="icon_detail_wifi_standard_map_msg">输入 1 个整数可应用于 Wi-Fi 4–8，或输入 5 个以逗号分隔的整数，依次对应 Wi-Fi 4、5、6、7、8。使用 -1 隐藏对应标准。\n\n默认映射：\n4,5,6,7,8</string>
     <string name="icon_detail_wifi_padding_custom">自定义 WLAN 横向内边距</string>
@@ -471,6 +469,8 @@
     <string name="cleaner_browser_show_sug_switch_tips">显示搜素设置中被隐藏的搜索精选开关，关闭后即可禁用搜索页面的应用、视频、小说等额外推荐</string>
     <string name="cleaner_browser_hide_homepage_topbar">隐藏主页顶栏</string>
     <string name="cleaner_browser_hide_homepage_topbar_tips">隐藏简洁版主页的顶栏（包含探索版主页入口和主页设置按钮）</string>
+    <string name="systemui_control_device_one_row">单行融合设备中心</string>
+    <string name="systemui_control_device_one_row_tips">融合设备中心最多只显示3个智能设备</string>
     <string name="systemui_others_monet_overlay">自定义主题色</string>
     <string name="systemui_others_monet_overlay_tips">使用自定义的主题色，而不是从壁纸中提取出的颜色</string>
     <string name="systemui_others_monet_color">主题色</string>
@@ -719,6 +719,11 @@
     <string name="about_translate_tips">帮助我们将应用翻译成您的语言</string>
     <string name="icon_detail_stacked_type_font_tips">使用 MiSans 或 SF Pro 时，4G+、5G+、5GA、LTE 文本将显示为窄体</string>
     <string name="icon_detail_stacked_large_type_weight">独立移动网络类型字重</string>
+    <string name="icon_detail_single_signal_width">单卡信号图标宽度</string>
+    <string name="icon_detail_stacked_signal_width">双卡信号图标宽度</string>
+    <string name="icon_detail_large_type_width">独立移动网络类型图标宽度</string>
+    <string name="icon_detail_wifi_signal_width">WLAN 信号图标宽度</string>
+    <string name="icon_detail_fixed_width_tips">最大宽度为 %1$d dp，不含内边距。小于或等于 0 时使用实际宽度。指定宽度后内容水平居中，超出部分裁切。</string>
     <string name="icon_detail_stacked_large_type_vertical_offset">垂直偏移</string>
     <string name="systemui_notif_suppress_fold">禁用折叠通知</string>
     <string name="icon_detail_stacked_small_type_show_tips">图标的 SVG 代码必须包含一个 id 为“type_container”的矩形才能显示</string>

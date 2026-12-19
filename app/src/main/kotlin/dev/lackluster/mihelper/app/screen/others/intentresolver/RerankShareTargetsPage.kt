@@ -73,6 +73,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.time.Duration.Companion.milliseconds
 
 private sealed interface RerankShareTargetsAction {
     object Close : RerankShareTargetsAction
@@ -345,7 +346,7 @@ private fun AddAppDialog(
                         text = state.inputIndex,
                         selection = TextRange(state.inputIndex.length)
                     )
-                    delay(100)
+                    delay(100.milliseconds)
                     focusRequester.requestFocus()
                 }
             }

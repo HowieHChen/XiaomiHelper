@@ -1,6 +1,7 @@
 package dev.lackluster.mihelper.hook.rules.systemui.mobile
 
 import dev.lackluster.hyperx.ui.preference.core.PreferenceKey
+import dev.lackluster.mihelper.data.Constants
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.data.preference.Preferences.SystemUI.StatusBar.StackedMobile as Pref
 
@@ -30,6 +31,8 @@ internal data class StackedMobileConfig(
         val signalAlphaBg: Float,
         val signalAlphaError: Float,
         val signalScale: Float,
+        val singleSignalWidthDp: Float,
+        val stackedSignalWidthDp: Float,
         val signalPaddingStartDp: Float,
         val signalPaddingEndDp: Float,
         val typeFontMode: Int,
@@ -37,6 +40,7 @@ internal data class StackedMobileConfig(
         val typeWidthCondensed: Int,
         val standaloneTypeSizeDp: Float,
         val standaloneTypeFontWeight: Int,
+        val standaloneTypeWidthDp: Float,
         val standaloneTypePaddingStartDp: Float,
         val standaloneTypePaddingEndDp: Float,
         val standaloneTypeVerticalOffsetDp: Float,
@@ -64,6 +68,8 @@ internal data class StackedMobileConfig(
             Pref.SIGNAL_ALPHA_BG,
             Pref.SIGNAL_ALPHA_ERROR,
             Pref.SIGNAL_SCALE,
+            Pref.SINGLE_SIGNAL_WIDTH,
+            Pref.STACKED_SIGNAL_WIDTH,
             Pref.SIGNAL_PADDING_START,
             Pref.SIGNAL_PADDING_END,
             Pref.TYPE_FONT_MODE,
@@ -71,6 +77,7 @@ internal data class StackedMobileConfig(
             Pref.TYPE_WIDTH_CONDENSED,
             Pref.LARGE_TYPE_SIZE,
             Pref.LARGE_TYPE_FONT_WEIGHT,
+            Pref.LARGE_TYPE_WIDTH,
             Pref.LARGE_TYPE_PADDING_START_VAL,
             Pref.LARGE_TYPE_PADDING_END_VAL,
             Pref.LARGE_TYPE_VERTICAL_OFFSET,
@@ -101,6 +108,8 @@ internal data class StackedMobileConfig(
                     signalAlphaBg = Pref.SIGNAL_ALPHA_BG.get(),
                     signalAlphaError = Pref.SIGNAL_ALPHA_ERROR.get(),
                     signalScale = Pref.SIGNAL_SCALE.get().coerceIn(0.5f, 1.5f),
+                    singleSignalWidthDp = Pref.SINGLE_SIGNAL_WIDTH.get().coerceAtMost(Constants.MAX_SIGNAL_WIDTH_DP),
+                    stackedSignalWidthDp = Pref.STACKED_SIGNAL_WIDTH.get().coerceAtMost(Constants.MAX_SIGNAL_WIDTH_DP),
                     signalPaddingStartDp = Pref.SIGNAL_PADDING_START.get().coerceAtLeast(0f),
                     signalPaddingEndDp = Pref.SIGNAL_PADDING_END.get().coerceAtLeast(0f),
                     typeFontMode = Pref.TYPE_FONT_MODE.get(),
@@ -108,8 +117,9 @@ internal data class StackedMobileConfig(
                     typeWidthCondensed = Pref.TYPE_WIDTH_CONDENSED.get().coerceIn(10, 200),
                     standaloneTypeSizeDp = Pref.LARGE_TYPE_SIZE.get(),
                     standaloneTypeFontWeight = Pref.LARGE_TYPE_FONT_WEIGHT.get().coerceIn(1..1000),
-                    standaloneTypePaddingStartDp = Pref.LARGE_TYPE_PADDING_START_VAL.get(),
-                    standaloneTypePaddingEndDp = Pref.LARGE_TYPE_PADDING_END_VAL.get(),
+                    standaloneTypeWidthDp = Pref.LARGE_TYPE_WIDTH.get().coerceAtMost(Constants.MAX_SIGNAL_WIDTH_DP),
+                    standaloneTypePaddingStartDp = Pref.LARGE_TYPE_PADDING_START_VAL.get().coerceAtLeast(0f),
+                    standaloneTypePaddingEndDp = Pref.LARGE_TYPE_PADDING_END_VAL.get().coerceAtLeast(0f),
                     standaloneTypeVerticalOffsetDp = Pref.LARGE_TYPE_VERTICAL_OFFSET.get(),
                     smallTypeSizeDp = Pref.SMALL_TYPE_SIZE.get(),
                     smallTypeFontWeight = Pref.SMALL_TYPE_FONT_WEIGHT.get().coerceIn(1..1000),

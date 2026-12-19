@@ -255,32 +255,32 @@ private fun AboutPageContent(
         itemPreferenceGroup(
             titleRes = R.string.ui_title_about_developer,
         ) {
-            for (contributor in Contributors.developers) {
+            for ((name, bio, avatarResId, link) in Contributors.developers) {
                 TextPreference(
-                    icon = contributor.avatarResId?.let { avatar ->
+                    icon = avatarResId?.let { avatar ->
                         ImageIcon(
                             source = avatar.toImageSource(),
                             size = IconSize.App,
                             cornerRadius = 30.dp
                         )
                     },
-                    title = contributor.name,
-                    summary = contributor.bio,
-                    onClick = { onAction(AboutPageAction.OpenUrl(contributor.link.toUiText())) }
+                    title = name,
+                    summary = bio,
+                    onClick = { onAction(AboutPageAction.OpenUrl(link.toUiText())) }
                 )
             }
-            for (contributor in Contributors.translators) {
+            for ((name, bio, avatarResId, link) in Contributors.translators) {
                 TextPreference(
-                    icon = contributor.avatarResId?.let { avatar ->
+                    icon = avatarResId?.let { avatar ->
                         ImageIcon(
                             source = avatar.toImageSource(),
                             size = IconSize.App,
                             cornerRadius = 30.dp
                         )
                     },
-                    title = contributor.name,
-                    summary = contributor.bio,
-                    onClick = { onAction(AboutPageAction.OpenUrl(contributor.link.toUiText())) }
+                    title = name,
+                    summary = bio,
+                    onClick = { onAction(AboutPageAction.OpenUrl(link.toUiText())) }
                 )
             }
         }

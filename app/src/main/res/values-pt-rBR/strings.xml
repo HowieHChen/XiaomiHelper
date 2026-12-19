@@ -407,7 +407,6 @@
     <string name="icon_detail_cellular_hide_volte_no_service">Ocultar chamada em HD sem ícone de serviço</string>
     <string name="icon_tuner_network_wifi">Ícone Wi-Fi</string>
     <string name="icon_detail_wifi_hide_activity">Ocultar ícone de atividade Wi-Fi</string>
-    <string name="icon_detail_wifi_hide_standard">Ocultar ícone padrão de Wi-Fi</string>
     <string name="icon_tuner_network_hotspot">Ícone do hotspot</string>
     <string name="icon_detail_battery_percent_mark_style">Símbolo de porcentagem da bateria</string>
     <string name="icon_detail_battery_percent_mark_style_uni">Estilo numérico</string>
