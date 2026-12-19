@@ -14,7 +14,7 @@ object Android : BaseHooker() {
 
     override fun onInit() {
         attach(NativeHomeBridge)
-//        attach(DarkModeForAll)
+        attach(DarkModeForAll)
         attach(RemoveFreeformRestriction)
         attach(AllowMoreFreeform)
         attach(FontScale)

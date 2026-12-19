@@ -247,6 +247,10 @@ private fun CleanMasterPageContent(
                 summary = stringResource(R.string.cleaner_common_skip_splash_tips)
             )
             SwitchPreference(
+                key = Preferences.Music.BLOCK_UPDATE,
+                title = stringResource(R.string.cleaner_browser_disable_update),
+            )
+            SwitchPreference(
                 key = Preferences.Music.HIDE_TAB_LONG_AUDIO,
                 title = stringResource(R.string.cleaner_music_hide_tab_long_audio),
                 summary = stringResource(R.string.cleaner_music_hide_tab_long_audio_tips)

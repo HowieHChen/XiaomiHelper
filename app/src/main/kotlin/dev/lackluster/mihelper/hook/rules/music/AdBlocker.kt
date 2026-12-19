@@ -28,8 +28,6 @@ import com.highcapable.kavaref.condition.type.Modifiers
 import com.highcapable.kavaref.extension.makeAccessible
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.d
 import dev.lackluster.mihelper.hook.utils.e
@@ -369,10 +367,13 @@ object AdBlocker : BaseHooker() {
             }?.hook {
                 val ori = proceed() as? Array<*>
                 val strList = ori?.filterIsInstance<String>()
+                d { "AccountInfo.getVipText=${strList?.joinToString()}" }
                 val expireDate = strList?.firstOrNull {
                     it.contains("/")
                 } ?: strList?.firstOrNull {
                     it.contains("到期")
+                } ?: strList?.firstOrNull {
+                    !it.contains("升级") && !it.contains("音效") && !it.contains("特权")
                 } ?: ""
                 result(arrayOf(expireDate))
             }

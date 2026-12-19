@@ -22,19 +22,25 @@ package dev.lackluster.mihelper.hook.rules.music
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.lazyGet
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.toTyped
 
-object HideBottomTab : StaticHooker() {
+object HideBottomTab : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     private const val TOP_TAB_HOME_ID = 1
     private const val TOP_TAB_KEGE_ID = 2
     private const val TOP_TAB_LONG_AUDIO_ID = 3
     private const val TOP_TAB_QUICK_PLAY_ID = 4
 
-    private val hideLongAudio by Preferences.Music.HIDE_TAB_LONG_AUDIO.lazyGet()
-    private val hideQuickPlay by Preferences.Music.HIDE_TAB_QUICK_PLAY.lazyGet()
-    private val hideFreeMode by Preferences.Music.HIDE_TAB_FREE_MODE.lazyGet()
+    @Volatile
+    private var hideLongAudio = Preferences.Music.HIDE_TAB_LONG_AUDIO.default
+    @Volatile
+    private var hideQuickPlay = Preferences.Music.HIDE_TAB_QUICK_PLAY.default
+    @Volatile
+    private var hideFreeMode = Preferences.Music.HIDE_TAB_FREE_MODE.default
 
     private val clzTopTab by "com.tencent.qqmusiclite.data.dto.shelfcard2.TopTab".lazyClassOrNull()
     private val fldTabId by lazy {
@@ -44,30 +50,53 @@ object HideBottomTab : StaticHooker() {
     }
 
     override fun onInit() {
-        updateSelfState(hideLongAudio || hideQuickPlay || hideFreeMode)
+        registerDisposeCleanup(
+            Preferences.Music.HIDE_TAB_LONG_AUDIO.observe {
+                hideLongAudio = it
+                updateSelfState(hideLongAudio || hideQuickPlay || hideFreeMode)
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.Music.HIDE_TAB_QUICK_PLAY.observe {
+                hideQuickPlay = it
+                updateSelfState(hideLongAudio || hideQuickPlay || hideFreeMode)
+            }
+        )
+        registerDisposeCleanup(
+            Preferences.Music.HIDE_TAB_FREE_MODE.observe {
+                hideFreeMode = it
+                updateSelfState(hideLongAudio || hideQuickPlay || hideFreeMode)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         "com.tencent.qqmusiclite.util.ConciseModeManager".toClassOrNull()?.apply {
-            if (hideLongAudio) {
-                resolve().firstMethodOrNull {
-                    name = "shouldShowBottomLongAudioTab"
-                }?.hook {
+            resolve().firstMethodOrNull {
+                name = "shouldShowBottomLongAudioTab"
+            }?.hook {
+                if (hideLongAudio) {
                     result(false)
+                } else {
+                    result(proceed())
                 }
             }
-            if (hideQuickPlay) {
-                resolve().firstMethodOrNull {
-                    name = "shouldShowBottomQuickPlayTab"
-                }?.hook {
+            resolve().firstMethodOrNull {
+                name = "shouldShowBottomQuickPlayTab"
+            }?.hook {
+                if (hideQuickPlay) {
                     result(false)
+                } else {
+                    result(proceed())
                 }
             }
-            if (hideFreeMode) {
-                resolve().firstMethodOrNull {
-                    name = "shouldShowBottomFreeModeTab"
-                }?.hook {
+            resolve().firstMethodOrNull {
+                name = "shouldShowBottomFreeModeTab"
+            }?.hook {
+                if (hideFreeMode) {
                     result(false)
+                } else {
+                    result(proceed())
                 }
             }
         }

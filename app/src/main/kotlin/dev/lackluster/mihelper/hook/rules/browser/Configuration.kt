@@ -25,6 +25,7 @@ import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.DexKit
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
+import org.json.JSONObject
 import org.luckypray.dexkit.query.enums.StringMatchType
 
 object Configuration : BaseHooker() {
@@ -214,6 +215,50 @@ object Configuration : BaseHooker() {
         "com.android.browser.ad.AdAppDownloadManager".toClassOrNull()?.apply {
             resolve().firstMethodOrNull {
                 name = "check2Show"
+            }?.hook {
+                if (adBlocker) {
+                    result(false)
+                } else {
+                    result(proceed())
+                }
+            }
+        }
+        "com.android.browser.hybrid.action.search.GetDefaultPageInfoAction".toClassOrNull()?.apply {
+            resolve().firstMethodOrNull {
+                name = "dealAction"
+            }?.hook {
+                val ori = proceed()
+                if (adBlocker && ori is String) {
+                    result(
+                        runCatching {
+                            JSONObject(ori).apply {
+//                                put("searchEnabled", false)
+                                put("guessYouWantSwitch", false)
+                                put("realTimeHotSpotSwitch", false)
+//                            put("sceneType", 0)
+//                            put("isHotSearchAddImport", false)
+                                put("errorPageFeedSwitch", 0)
+                                put("errorPageSearchSwitch", 0)
+                            }.toString()
+                        }.getOrDefault(ori)
+                    )
+                } else {
+                    result(ori)
+                }
+            }
+        }
+        $$"miui.browser.video.player.provider.InfoFlowConfigBean$Experiment$ErrorPageFeed".toClassOrNull()?.apply {
+            resolve().firstMethodOrNull {
+                name = "isErrorPageFeed"
+            }?.hook {
+                if (adBlocker) {
+                    result(false)
+                } else {
+                    result(proceed())
+                }
+            }
+            resolve().firstMethodOrNull {
+                name = "isErrorPageSearch"
             }?.hook {
                 if (adBlocker) {
                     result(false)

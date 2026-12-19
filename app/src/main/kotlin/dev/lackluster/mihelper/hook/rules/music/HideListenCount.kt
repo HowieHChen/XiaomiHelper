@@ -22,10 +22,13 @@ package dev.lackluster.mihelper.hook.rules.music
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object HideListenCount : StaticHooker() {
+object HideListenCount : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     private val cachedResult by lazy {
         "kotlin.Pair".toClassOrNull()?.resolve()?.firstConstructor {
             parameterCount = 2
@@ -33,10 +36,14 @@ object HideListenCount : StaticHooker() {
     }
 
     override fun onInit() {
-        updateSelfState(Preferences.Music.HIDE_LISTEN_COUNT.get())
+        registerDisposeCleanup(
+            Preferences.Music.HIDE_LISTEN_COUNT.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         "com.tencent.qqmusiclite.data.repo.playhistory.PlayHistoryRepo".toClassOrNull()?.apply {
             resolve().firstMethodOrNull {
                 name = "shouldShowPlayCountAndGetPlayCount"

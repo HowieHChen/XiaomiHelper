@@ -23,14 +23,17 @@
 package dev.lackluster.mihelper.hook.rules.market
 
 import android.app.Activity
+import android.view.View
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
+import dev.lackluster.mihelper.data.Scope
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
 import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 import dev.lackluster.mihelper.hook.utils.d
 import dev.lackluster.mihelper.hook.utils.toTyped
+import dev.lackluster.mihelper.utils.factory.getResId
 
 object AdBlocker : BaseHooker() {
     override val supportsHotReload: Boolean = true
@@ -187,12 +190,13 @@ object AdBlocker : BaseHooker() {
         }
         // 搜索页
         "com.xiaomi.market.business_ui.search.NativeSearchGuideFragment".toClassOrNull()?.apply {
-            resolve().firstMethodOrNull {
+            resolve().optional(true).firstMethodOrNull {
                 name = "parseResponseData"
+                superclass()
             }?.hook {
                 val ori = proceed()
                 val parsedComponents = (ori as? List<Any?>)?.toMutableList()
-                if (parsedComponents != null) {
+                if (parsedComponents != null && this@apply.isInstance(thisObject)) {
                     parsedComponents.retainAll {
                         clzSearchHistoryComponent?.isInstance(it) == true
                     }
@@ -208,18 +212,20 @@ object AdBlocker : BaseHooker() {
             }
         }
         // 果园
-//        "com.xiaomi.market.util.OrchardEntranceManager".toClassOrNull()?.apply {
-//            resolve().firstMethodOrNull {
-//                name = "isOpen"
-//            }?.hook {
-//                result(false)
-//            }
-//        }
-        "com.xiaomi.market.util.UpgradeGuideConfigManager".toClassOrNull()?.apply {
-            resolve().firstMethodOrNull {
-                name = "isOrchardExperiment"
-            }?.hook {
+        val metIsOrchardEnabled = "com.xiaomi.market.util.SettingsUtils".toClassOrNull()?.resolve()?.firstMethodOrNull {
+            name = "isOrchardEnabled"
+        }
+        if (metIsOrchardEnabled != null) {
+            metIsOrchardEnabled.hook {
                 result(false)
+            }
+        } else {
+            "com.xiaomi.market.util.UpgradeGuideConfigManager".toClassOrNull()?.apply {
+                resolve().firstMethodOrNull {
+                    name = "isOrchardExperiment"
+                }?.hook {
+                    result(false)
+                }
             }
         }
         // 更新页
@@ -263,19 +269,27 @@ object AdBlocker : BaseHooker() {
             }
         }
         // 我的页应用升级卡片果园皮肤
-//        "com.xiaomi.market.business_ui.main.mine.view.MineUpdateView".toClassOrNull()?.apply {
-//            setOf(
-//                "applyUpdateViewOrchardStyle",
-//                "applyViewOrchardState",
-//                "applyEmptyViewOrchardState"
-//            ).forEach { methodName ->
-//                resolve().optional().firstMethodOrNull {
-//                    name = methodName
-//                }?.hook {
-//                    result(null)
-//                }
-//            }
-//        }
+        "com.xiaomi.market.business_ui.main.mine.view.MineUpdateView".toClassOrNull()?.apply {
+            val fldUpdateLayout = resolve().optional().firstFieldOrNull {
+                name = "updateLayout"
+            }?.toTyped<View>()
+            var resIdMineUpdateBg = 0
+            resolve().optional().firstMethodOrNull {
+                name = "applyEmptyViewOrchardState"
+                parameters(Boolean::class)
+            }?.hook {
+                val ori = proceed()
+                fldUpdateLayout?.get(thisObject)?.let { view ->
+                    if (resIdMineUpdateBg == 0) {
+                        resIdMineUpdateBg = view.context.getResId("mine_update_bg", "drawable", Scope.MARKET)
+                    }
+                    if (resIdMineUpdateBg != 0) {
+                        view.setBackgroundResource(resIdMineUpdateBg)
+                    }
+                }
+                result(ori)
+            }
+        }
         // 首页搜索框左侧的动态活动入口
         "com.xiaomi.market.util.EntranceManager".toClassOrNull()?.apply {
             resolve().optional().firstMethodOrNull {

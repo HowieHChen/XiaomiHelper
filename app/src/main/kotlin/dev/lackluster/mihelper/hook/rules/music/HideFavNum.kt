@@ -22,15 +22,22 @@ package dev.lackluster.mihelper.hook.rules.music
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import dev.lackluster.mihelper.data.preference.Preferences
-import dev.lackluster.mihelper.hook.base.StaticHooker
-import dev.lackluster.mihelper.hook.utils.RemotePreferences.get
+import dev.lackluster.mihelper.hook.base.BaseHooker
+import dev.lackluster.mihelper.hook.utils.RemotePreferences.observe
 
-object HideFavNum : StaticHooker() {
+object HideFavNum : BaseHooker() {
+    override val supportsHotReload: Boolean = true
+    override val supportsRuntimeToggle: Boolean = true
+
     override fun onInit() {
-        updateSelfState(Preferences.Music.HIDE_FAV_NUM.get())
+        registerDisposeCleanup(
+            Preferences.Music.HIDE_FAV_NUM.observe {
+                updateSelfState(it)
+            }
+        )
     }
 
-    override fun onHook() {
+    override fun onStart() {
         // 首页推荐
         "com.tencent.qqmusiclite.data.mapper.ShelfCard2Mapper".toClassOrNull()?.apply {
             resolve().firstMethodOrNull {

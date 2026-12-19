@@ -21,6 +21,7 @@ import dev.lackluster.mihelper.data.Constants.IconSlots
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.notification_icon_area
+import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.status_bar_clock_margin_new
 import dev.lackluster.mihelper.hook.rules.systemui.ResourcesUtils.status_bar_view_state_tag
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils.clzMiuiKeyguardStatusBarView
 import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat
@@ -46,7 +47,7 @@ object LeftContainer : BaseHooker() {
         var proxyFlow: MutableStateFlowCompat<List<String>>? = null
     }
     private data class KeyguardLeftSnapshot(
-        val leftStatusIconHost: ViewGroup,
+        val leftStatusIconHost: LinearLayout,
         val leftStatusIconContainer: ViewGroup,
         val miuiIconManager: Any?,
         val coroutineDispatcher: Any?,
@@ -56,7 +57,7 @@ object LeftContainer : BaseHooker() {
 
     private var Any.leftStatusIconContainer by extraOf<ViewGroup>("KEY_LEFT_STATUS_ICON_CONTAINER")
     private var Any.leftStatusIconManager by extraOf<Any>("KEY_LEFT_STATUS_ICON_MANAGER")
-    private var Any.leftStatusIconHost by extraOf<ViewGroup>("KEY_LEFT_STATUS_ICON_HOST")
+    private var Any.leftStatusIconHost by extraOf<LinearLayout>("KEY_LEFT_STATUS_ICON_HOST")
     private var ViewGroup.initialized by extraOf<Boolean>("KEY_KEYGUARD_INITED")
     private var ViewGroup.islandRect by extraOf<Rect>("KEY_ISLAND_RECT")
     private var ViewGroup.islandShowing by extraOf("KEY_ISLAND_SHOWING", false)
@@ -531,10 +532,18 @@ object LeftContainer : BaseHooker() {
                     miuiKeyguardStatusBarView.leftStatusIconHost = it
                 }
                 if (parent != null && parent != leftStatusIconHost) {
+                    val lp = ViewGroup.MarginLayoutParams(
+                        ViewGroup.MarginLayoutParams.WRAP_CONTENT,
+                        ViewGroup.MarginLayoutParams.WRAP_CONTENT
+                    ).apply {
+                        marginStart = status_bar_clock_margin_new.takeIf { it > 0 }?.let {
+                            parent.resources.getDimensionPixelSize(status_bar_clock_margin_new)
+                        } ?: 3.dp(parent.context)
+                    }
                     parent.apply {
                         removeView(leftFrame)
                         leftStatusIconHost.addView(leftFrame)
-                        leftStatusIconHost.addView(leftStatusIcons)
+                        leftStatusIconHost.addView(leftStatusIcons, lp)
                         addView(leftStatusIconHost, 0)
                     }
                 }
@@ -758,7 +767,7 @@ object LeftContainer : BaseHooker() {
         val keyguardList = (state[KEY_KEYGUARD_MAP] as? List<*>)?.filterIsInstance<HashMap<*, *>>()
         keyguardList?.forEach {
             val statusBarView = it[KEY_KEY_GUARD_STATUS_BAR_VIEW] as? ViewGroup
-            val host = it[KEY_LEFT_STATUS_ICON_HOST] as? ViewGroup
+            val host = it[KEY_LEFT_STATUS_ICON_HOST] as? LinearLayout
             val container = it[KEY_LEFT_STATUS_ICON_CONTAINER] as? ViewGroup
             val iconManager = it[KEY_MIUI_ICON_MANAGER]
             val dispatcher = it[KEY_COROUTINE_DISPATCHER]
