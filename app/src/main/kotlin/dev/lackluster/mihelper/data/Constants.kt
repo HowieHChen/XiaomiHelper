@@ -83,6 +83,8 @@ object Constants {
         const val ALARM_CLOCK = "alarm_clock"
         const val ZEN = "zen"
         const val VOLUME = "volume"
+        const val HOTSPOT = "hotspot"
+        const val NETWORK_SPEED = "network_speed"
         const val MOBILE = "mobile"
         const val DEMO_MOBILE = "demo_mobile"
         const val WIFI = "wifi"
@@ -104,10 +106,10 @@ object Constants {
     }
 
     val STATUS_BAR_ICONS_DEFAULT = listOf(
-        "handle", "network_speed", "mute", "micphone", "headset", "mikey", "privacy_mode", "nfc", "gps",
+        "handle", IconSlots.NETWORK_SPEED, "mute", "micphone", "headset", "mikey", "privacy_mode", "nfc", "gps",
         "missed_call", "managed_profile", "second_space", "ime", "cast", IconSlots.LOCATION, "stealth", "tty",
         IconSlots.ALARM_CLOCK, "vpn", "ethernet", "handle_battery", "bluetooth", "bluetooth_handsfree_battery",
-        "hotspot", "sound_box_group", "stereo", "sound_box_screen", "sound_box", "wireless_headset",
+        IconSlots.HOTSPOT, "sound_box_group", "stereo", "sound_box_screen", "sound_box", "wireless_headset",
         "zen", "volume", "dist_compute", "camera", "glasses", "car", "tv", "pc", "pad", "phone",
         "hd", "airplane", "mobile", IconSlots.DEMO_MOBILE, IconSlots.SINGLE_MOBILE_SIM1, IconSlots.SINGLE_MOBILE_SIM2,
         IconSlots.STACKED_MOBILE_ICON, IconSlots.STACKED_MOBILE_TYPE, "no_sim",
@@ -115,10 +117,10 @@ object Constants {
     )
 
     val STATUS_BAR_ICONS_SWAP = listOf(
-        "handle", "network_speed", "mute", "micphone", "headset", "mikey", "privacy_mode", "nfc", "gps",
+        "handle", IconSlots.NETWORK_SPEED, "mute", "micphone", "headset", "mikey", "privacy_mode", "nfc", "gps",
         "missed_call", "managed_profile", "second_space", "ime", "cast", IconSlots.LOCATION, "stealth", "tty",
         IconSlots.ALARM_CLOCK, "vpn", "ethernet", "handle_battery", "bluetooth", "bluetooth_handsfree_battery",
-        "hotspot", "sound_box_group", "stereo", "sound_box_screen", "sound_box", "wireless_headset",
+        IconSlots.HOTSPOT, "sound_box_group", "stereo", "sound_box_screen", "sound_box", "wireless_headset",
         "zen", "volume", "dist_compute", "camera", "glasses", "car", "tv", "pc", "pad", "phone",
         "wifi", IconSlots.DEMO_WIFI, IconSlots.CUSTOM_WIFI_SIGNAL, "hd", "airplane", "mobile",
         IconSlots.DEMO_MOBILE, IconSlots.SINGLE_MOBILE_SIM1, IconSlots.SINGLE_MOBILE_SIM2,
@@ -128,8 +130,8 @@ object Constants {
 
     val STATUS_BAR_ICON_SLOT_MAP = mutableMapOf(
         "handle" to StatusBarIconSlotWrap("handle", R.drawable.ic_stat_sys_unknown, 0),
-        "network_speed" to StatusBarIconSlotWrap(
-            "network_speed",
+        IconSlots.NETWORK_SPEED to StatusBarIconSlotWrap(
+            IconSlots.NETWORK_SPEED,
             R.drawable.ic_stat_sys_net_speed,
             R.string.icon_tuner_network_net_speed
         ),
@@ -194,8 +196,8 @@ object Constants {
             R.drawable.ic_stat_sys_bluetooth_handsfree_battery,
             R.string.icon_tuner_connect_bluetooth_battery
         ),
-        "hotspot" to StatusBarIconSlotWrap(
-            "hotspot",
+        IconSlots.HOTSPOT to StatusBarIconSlotWrap(
+            IconSlots.HOTSPOT,
             R.drawable.ic_stat_sys_hotspot,
             R.string.icon_tuner_network_hotspot
         ),

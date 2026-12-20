@@ -428,6 +428,8 @@ object Preferences {
                 val LEFT_ALARM_CLOCK = PreferenceKey("icon_tuner_left_alarm_clock", false)
                 val LEFT_ZEN = PreferenceKey("icon_tuner_left_zen", false)
                 val LEFT_VOLUME = PreferenceKey("icon_tuner_left_volume", false)
+                val LEFT_HOTSPOT = PreferenceKey("icon_tuner_left_hotspot", false)
+                val LEFT_NET_SPEED = PreferenceKey("icon_tuner_left_net_speed", false)
             }
 
             object IconDetail {

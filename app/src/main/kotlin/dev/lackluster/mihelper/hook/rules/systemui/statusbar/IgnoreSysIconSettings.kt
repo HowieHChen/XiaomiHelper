@@ -27,6 +27,7 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.kavaref.extension.isNotSubclassOf
+import dev.lackluster.mihelper.data.Constants.IconSlots
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.hook.base.BaseHooker
 import dev.lackluster.mihelper.hook.rules.systemui.compat.CommonClassUtils
@@ -337,7 +338,7 @@ object IgnoreSysIconSettings : BaseHooker() {
                 ori.split(',').toMutableSet()
             }.apply {
                 if (config.privacy != 0) add("privacy")
-                if (config.networkSpeed == 4) add("network_speed")
+                if (config.networkSpeed == 4) add(IconSlots.NETWORK_SPEED)
             }.joinToString(",")
         }.let {
             snapshot.flowJobs.addAll(it)

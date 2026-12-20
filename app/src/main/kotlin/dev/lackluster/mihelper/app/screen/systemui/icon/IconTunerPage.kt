@@ -456,6 +456,18 @@ private fun IconTunerPageContent(
                     title = stringResource(R.string.icon_tuner_other_volume),
                     summary = Constants.IconSlots.VOLUME,
                 )
+                SwitchPreference(
+                    key = Preferences.SystemUI.StatusBar.IconTuner.LEFT_HOTSPOT,
+                    icon = ImageIcon(R.drawable.ic_stat_sys_hotspot),
+                    title = stringResource(R.string.icon_tuner_network_hotspot),
+                    summary = Constants.IconSlots.HOTSPOT,
+                )
+                SwitchPreference(
+                    key = Preferences.SystemUI.StatusBar.IconTuner.LEFT_NET_SPEED,
+                    icon = ImageIcon(R.drawable.ic_stat_sys_net_speed),
+                    title = stringResource(R.string.icon_tuner_network_net_speed),
+                    summary = Constants.IconSlots.NETWORK_SPEED,
+                )
             }
         }
     }

@@ -129,6 +129,8 @@ object IconManager : BaseHooker() {
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_ALARM_CLOCK,
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_ZEN,
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_VOLUME,
+            Preferences.SystemUI.StatusBar.IconTuner.LEFT_HOTSPOT,
+            Preferences.SystemUI.StatusBar.IconTuner.LEFT_NET_SPEED,
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_EXT_BLOCK_LIST,
             Preferences.SystemUI.StatusBar.IconTuner.ICON_POSITION,
             Preferences.SystemUI.StatusBar.IconTuner.ICON_POSITION_VAL,
@@ -595,9 +597,9 @@ object IconManager : BaseHooker() {
             "airplane" to Preferences.SystemUI.StatusBar.IconTuner.AIRPLANE,
             "wifi" to Preferences.SystemUI.StatusBar.IconTuner.WIFI,
             "demo_wifi" to Preferences.SystemUI.StatusBar.IconTuner.WIFI,
-            "hotspot" to Preferences.SystemUI.StatusBar.IconTuner.HOTSPOT,
+            IconSlots.HOTSPOT to Preferences.SystemUI.StatusBar.IconTuner.HOTSPOT,
             "vpn" to Preferences.SystemUI.StatusBar.IconTuner.VPN,
-            "network_speed" to Preferences.SystemUI.StatusBar.IconTuner.NET_SPEED,
+            IconSlots.NETWORK_SPEED to Preferences.SystemUI.StatusBar.IconTuner.NET_SPEED,
             "bluetooth" to Preferences.SystemUI.StatusBar.IconTuner.BLUETOOTH,
             "bluetooth_handsfree_battery" to Preferences.SystemUI.StatusBar.IconTuner.BLUETOOTH_BATTERY,
             "handle_battery" to Preferences.SystemUI.StatusBar.IconTuner.HANDLE_BATTERY,
@@ -684,6 +686,8 @@ object IconManager : BaseHooker() {
                     if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_ALARM_CLOCK.get()) add(IconSlots.ALARM_CLOCK)
                     if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_ZEN.get()) add(IconSlots.ZEN)
                     if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_VOLUME.get()) add(IconSlots.VOLUME)
+                    if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_HOTSPOT.get()) add(IconSlots.HOTSPOT)
+                    if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_NET_SPEED.get()) add(IconSlots.NETWORK_SPEED)
                 }
             }
         val (statusBarBlockList, controlCenterBlockList) =

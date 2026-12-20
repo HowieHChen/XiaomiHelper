@@ -125,6 +125,8 @@ object LeftContainer : BaseHooker() {
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_ALARM_CLOCK,
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_ZEN,
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_VOLUME,
+            Preferences.SystemUI.StatusBar.IconTuner.LEFT_HOTSPOT,
+            Preferences.SystemUI.StatusBar.IconTuner.LEFT_NET_SPEED,
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_EXT_BLOCK_LIST,
             Preferences.SystemUI.StatusBar.IconTuner.ICON_POSITION,
             Preferences.SystemUI.StatusBar.IconTuner.ICON_POSITION_VAL,
@@ -875,6 +877,8 @@ object LeftContainer : BaseHooker() {
             if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_ALARM_CLOCK.get()) slotsList.remove(IconSlots.ALARM_CLOCK)
             if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_ZEN.get()) slotsList.remove(IconSlots.ZEN)
             if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_VOLUME.get()) slotsList.remove(IconSlots.VOLUME)
+            if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_HOTSPOT.get()) slotsList.remove(IconSlots.HOTSPOT)
+            if (Preferences.SystemUI.StatusBar.IconTuner.LEFT_NET_SPEED.get()) slotsList.remove(IconSlots.NETWORK_SPEED)
             Preferences.SystemUI.StatusBar.IconTuner.LEFT_EXT_BLOCK_LIST.get().split(',', ' ', '，').forEach {
                 if (!slotsList.contains(it)) {
                     slotsList.add(it)
