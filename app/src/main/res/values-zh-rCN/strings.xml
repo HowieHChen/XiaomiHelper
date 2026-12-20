@@ -74,6 +74,7 @@
     <string name="security_cleaner_lock_score_tips">将安全得分锁定为100分，并禁用“优化”按钮</string>
     <string name="security_power_unlock_custom_refresh">自定义高刷新率应用</string>
     <string name="security_power_gms_bg_running_tips">伪装成国际版系统，允许 GMS 在后台运行，防止 FCM 连接在锁屏后被中断</string>
+    <string name="scope_mi_type">超级小爱输入法</string>
     <string name="scope_miui_home">桌面</string>
     <string name="home_others_dock_remove_num_limit">移除 Dock 的图标数量限制</string>
     <string name="common_tap_sleep">双击空白处锁屏</string>
@@ -768,6 +769,10 @@
     <string name="others_intent_resolver_rerank_toast_invalid_index">索引必须大于等于 -1 且小于等于 100</string>
     <string name="others_intent_resolver_rerank_toast_pkg_exist">应用 %s 的配置已存在</string>
     <string name="others_intent_resolver_rerank_toast_index_exist">索引 %1$d 已被应用 %2$s 占用</string>
+    <string name="others_mi_type_chinese_lowercase">中文键盘小写字母</string>
+    <string name="others_mi_type_chinese_lowercase_tips">中文键盘默认显示小写字母，只在锁定大写时显示大写字母</string>
+    <string name="others_mi_type_disable_space_voice">禁用空格语音输入</string>
+    <string name="others_mi_type_disable_space_voice_tips">禁用长按空格触发语音输入的功能</string>
     <string name="others_intent_resolver_share_style">分享面板风格</string>
     <string name="others_updater_sota_filter">SOTA 过滤</string>
     <string name="others_updater_sota_filter_tips">阻止系统通过软件 OTA 自动更新指定应用</string>

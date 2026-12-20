@@ -46,6 +46,7 @@
     <string name="scope_mi_mirror">デバイス相互接続性サービス</string>
     <string name="scope_mi_share">Mi シェア</string>
     <string name="scope_mi_trust">MiTrustService</string>
+    <string name="scope_mi_type">Xiaomi Hyper XiaoAi キーボード</string>
     <string name="scope_miui_home">ランチャー</string>
     <string name="scope_mms">メッセージ</string>
     <string name="scope_music">ミュージック</string>

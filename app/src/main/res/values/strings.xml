@@ -59,6 +59,7 @@
     <string name="scope_mi_mirror">Device interconnectivity services</string>
     <string name="scope_mi_share">Xiaomi Share</string>
     <string name="scope_mi_trust">MiTrustService</string>
+    <string name="scope_mi_type">Xiaomi Hyper XiaoAi Keyboard</string>
     <string name="scope_miui_home">System launcher</string>
     <string name="scope_mms">Messaging</string>
     <string name="scope_music">Music</string>
@@ -498,7 +499,12 @@
     <string name="others_miai_hide_watermark">Hide beta and AIGC watermarks</string>
     <string name="others_miai_fuck_aivs">Redirect AIVS folder</string>
     <string name="others_miai_fuck_aivs_tips">Prevent the AIVS-SDK from creating a folder in the root of external storage</string>
-    <string name="ui_title_others_intent_resolver" formatted="false">IntentResolver</string>
+    <string name="ui_title_others_mi_type" translatable="false">@string/scope_mi_type</string>
+    <string name="others_mi_type_chinese_lowercase">Lowercase letters on Chinese keyboard</string>
+    <string name="others_mi_type_chinese_lowercase_tips">Show lowercase letters on the Chinese keyboard by default, and uppercase only when Caps Lock is enabled.</string>
+    <string name="others_mi_type_disable_space_voice">Disable spacebar voice input</string>
+    <string name="others_mi_type_disable_space_voice_tips">Disable voice input by long-pressing the spacebar</string>
+    <string name="ui_title_others_intent_resolver" translatable="false">IntentResolver</string>
     <string name="others_intent_resolver_share_style">Share panel style</string>
     <string name="others_intent_resolver_share_style_default" translatable="false">@string/common_default</string>
     <string name="others_intent_resolver_share_style_aosp" translatable="false">AOSP</string>

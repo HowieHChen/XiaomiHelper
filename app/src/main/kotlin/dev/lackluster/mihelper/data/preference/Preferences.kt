@@ -84,8 +84,7 @@ object Preferences {
         val SKIP_SPLASH = PreferenceKey("market_skip_splash", false)
         val BLOCK_UPDATE_DIALOG = PreferenceKey("market_block_up_dialog", false)
         val HIDE_APP_SECURITY = PreferenceKey("market_hide_app_security", false)
-        @Deprecated("")
-        val TAB_BLUR = PreferenceKey("market_tab_blur", false)
+//        @Deprecated("") val TAB_BLUR = PreferenceKey("market_tab_blur", false)
         val DISABLE_CUSTOMIZE_ICON = PreferenceKey("market_diable_customize_icon", false)
         val ENABLE_FILTER_TAB = PreferenceKey("market_filter_tab", false)
         val FILTER_TAB_IGNORE_RESTRICT = PreferenceKey("market_tab_ignore_restrict", false)
@@ -124,6 +123,11 @@ object Preferences {
 
     object MiTrust {
         val BLOCK_RISK_CHECK = PreferenceKey("mitrust_skip_risk_check", false)
+    }
+
+    object MiType {
+        val CHINESE_LOWERCASE = PreferenceKey("mitype_chinese_lowercase", false)
+        val DISABLE_SPACE_VOICE = PreferenceKey("mytype_disable_space_voice", false)
     }
 
     object MiuiHome {

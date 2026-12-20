@@ -22,6 +22,7 @@ import dev.lackluster.mihelper.hook.scopes.MiLink
 import dev.lackluster.mihelper.hook.scopes.MiMirror
 import dev.lackluster.mihelper.hook.scopes.MiSettings
 import dev.lackluster.mihelper.hook.scopes.MiTrust
+import dev.lackluster.mihelper.hook.scopes.MiType
 import dev.lackluster.mihelper.hook.scopes.Mms
 import dev.lackluster.mihelper.hook.scopes.Music
 import dev.lackluster.mihelper.hook.scopes.PackageInstaller
@@ -159,6 +160,7 @@ class HookEntry : XposedModule() {
         Scope.MI_LINK -> MiLink
         Scope.MI_MIRROR -> MiMirror
         Scope.MI_TRUST -> MiTrust
+        Scope.MI_TYPE -> MiType
         Scope.MI_SETTINGS -> MiSettings
         Scope.MMS -> Mms
         Scope.MUSIC -> Music

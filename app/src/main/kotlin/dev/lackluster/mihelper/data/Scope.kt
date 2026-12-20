@@ -16,6 +16,7 @@ object Scope {
     const val MI_LINK = "com.milink.service"
     const val MI_SETTINGS = "com.xiaomi.misettings"
     const val MI_TRUST = "com.xiaomi.trustservice"
+    const val MI_TYPE = "com.xiaomi.type"
     const val MI_MIRROR = "com.xiaomi.mirror"
     const val MIUI_HOME = "com.miui.home"
     const val MMS = "com.android.mms"
@@ -35,9 +36,9 @@ object Scope {
 }
 
 object Version {
-    const val BROWSER = "20.23.1020715 (202310200)"
-    const val MARKET = "4.122.12 (40007502)"
+    const val BROWSER = "20.33.1011123 (203310100)"
+    const val MARKET = "4.133.s.00 (40008860)"
     const val MUSIC = "4.44.0.9 (4440009)"
-    const val PACKAGE_INSTALLER = "5.5.4.0.0-20260701 (55400)"
+    const val PACKAGE_INSTALLER = "5.5.9.0.0-20261119 (55900)"
     const val SECURITY_CENTER = "12.1.5-251218.0.1 (40001215)"
 }

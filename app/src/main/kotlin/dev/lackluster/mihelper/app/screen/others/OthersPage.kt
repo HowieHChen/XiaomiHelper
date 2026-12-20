@@ -168,6 +168,20 @@ private fun OthersPageContent(
             )
         }
         itemPreferenceGroup(
+            titleRes = R.string.ui_title_others_mi_type
+        ) {
+            SwitchPreference(
+                key = Preferences.MiType.CHINESE_LOWERCASE,
+                title = stringResource(R.string.others_mi_type_chinese_lowercase),
+                summary = stringResource(R.string.others_mi_type_chinese_lowercase_tips),
+            )
+            SwitchPreference(
+                key = Preferences.MiType.DISABLE_SPACE_VOICE,
+                title = stringResource(R.string.others_mi_type_disable_space_voice),
+                summary = stringResource(R.string.others_mi_type_disable_space_voice_tips),
+            )
+        }
+        itemPreferenceGroup(
             titleRes = R.string.ui_title_others_intent_resolver
         ) {
             val sharePanelStyle = rememberPreferenceState(Preferences.MiIntentResolver.SHARE_PANEL_STYLE)

@@ -53,6 +53,7 @@
     <string name="scope_mi_mirror">跨屏協同服務</string>
     <string name="scope_mi_share">小米互傳</string>
     <string name="scope_mi_trust">MiTrustService</string>
+    <string name="scope_mi_type">超級小愛輸入法</string>
     <string name="scope_miui_home">桌面</string>
     <string name="scope_mms">訊息</string>
     <string name="scope_music">音樂</string>

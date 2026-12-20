@@ -49,6 +49,7 @@
     <string name="scope_mi_mirror">Serviços de interconectividade de dispositivos</string>
     <string name="scope_mi_share">Xiaomi Share</string>
     <string name="scope_mi_trust">MiTrustService</string>
+    <string name="scope_mi_type">Teclado Xiaomi Hyper XiaoAi</string>
     <string name="scope_miui_home">Launcher do sistema</string>
     <string name="scope_mms">Mensagens</string>
     <string name="scope_music">Música</string>
