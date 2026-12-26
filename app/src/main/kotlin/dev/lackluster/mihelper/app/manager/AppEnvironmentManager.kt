@@ -48,7 +48,7 @@ class AppEnvironmentManager(
         scope.launch {
             xposedManager.serviceFlow.collect { service ->
                 if (service != null) {
-                    val validVersion = service.apiVersion >= 101
+                    val validVersion = service.apiVersion >= 102
                     val cap = service.frameworkProperties
                     val activated = validVersion && (cap.and(XposedService.PROP_CAP_SYSTEM) != 0L) && (cap.and(XposedService.PROP_CAP_REMOTE) != 0L)
                     MLog.i(TAG) {
@@ -157,7 +157,7 @@ class AppEnvironmentManager(
 
         MLog.i(TAG) { "Android ${androidVersion}, HyperOS ${major}.${minor}.${patch}" }
 
-        return androidVersion >= 16 && major >= 3 && minor >=0 && patch >= 300
+        return androidVersion >= 17 && major >= 4 && minor >=0 && patch >= 0
     }
 
     private companion object {

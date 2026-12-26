@@ -236,7 +236,7 @@
     <string name="clock_geek_time_format_pattern_horizon">Tarih ve saat biçimi şablonu (bildirim paneli, yatay mod)</string>
     <string name="button_do_not_remind">Bunu bana bir daha hatırlatma</string>
     <string name="action_back">Geri</string>
-    <string name="main_system_version_tips">Sistem sürümünüz Android 16 veya HyperOS 3.0.300\'ün altındadır. Çoğu özellik düzgün çalışmayabilir.</string>
+    <string name="main_system_version_tips">Sistem sürümünüz Android 17 veya HyperOS 4.0.0\'ün altındadır. Çoğu özellik düzgün çalışmayabilir.</string>
     <string name="module_settings_entry_position_after_device">\"Cihazım\"dan sonra göster</string>
     <string name="module_settings_entry_position_before_wifi">\"WLAN\"dan önce göster</string>
     <string name="ui_title_systemui_notification_center">Bildirim paneli</string>
