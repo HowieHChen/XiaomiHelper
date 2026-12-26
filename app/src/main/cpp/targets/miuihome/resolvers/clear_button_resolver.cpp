@@ -51,15 +51,25 @@ namespace mihelper {
         // The dispatch table displacement varies with the snapshot's class layout.
         // Keep the class-ID extraction, table base, index register and BLR in the shape.
         constexpr size_t dock_dispatch_index = 24;
-        constexpr uint32_t dock_button_exit[] = {
+        constexpr uint32_t dock_button_build[] = {
                 0x94000000, 0xf85e83a2, 0x91432361, 0xf9449c21, 0xf81f03a0, 0x94000000,
                 0xaa0003e1, 0xf85f03a0, 0xb800f001, 0xf85e83a2, 0x91432361, 0xf944a021,
                 0x94000000, 0xaa0003e1, 0xf85f03a0, 0xb8017001, 0xf85e83a2, 0x91432361,
                 0xf944a421, 0x94000000, 0xaa0003e1, 0xf85f03a0, 0xb801f001, 0xf9730b61,
                 0xb8033001, 0xf85f83a1, 0xb800b001, 0x94000000, 0xf81f83a0, 0x910082d0,
                 0xf85f03be, 0xa90041fe, 0xaa0003e1, 0x91432364, 0xf944a884, 0x94000000,
-                0xf85f83a0, 0xaa1d03ef, 0xa8c179fd, 0xd65f03c0,
+                0xf85f83a0,
         };
+        // Newer builders pass the first widget to a wrapper and return the wrapper.
+        // Match the field read, null guard, dispatch, construction and X0 reload.
+        constexpr uint32_t dock_wrapper[] = {
+                0xb842f002, 0x8b1c8042, 0xf85f03a1, 0xf81e03a2, 0x94000000, 0x6b16001f,
+                0x54000400, 0xf85ff001, 0xd34c7c21, 0xaa0003f0, 0xaa0103e0, 0xaa1003e1,
+                0xd2800011, 0xf2a00011, 0x8b11001e, 0xf87e7abe, 0xd63f03c0, 0xf81f83a0,
+                0x94000000, 0xf81f03a0, 0xf85e03b0, 0xf85f83be, 0xa900c1fe, 0xf85e83b0,
+                0xf90001f0, 0xaa0003e1, 0x91400364, 0xf9400084, 0x94000000, 0xf85f03a0,
+        };
+        constexpr uint32_t dock_return[] = {0xaa1d03ef, 0xa8c179fd, 0xd65f03c0};
         constexpr uint32_t dock_empty[] = {
                 0xb84e7001, 0x8b1c8021, 0x36200081, 0xf85f03a1, 0x94000000, 0x362000a0,
                 0xf9712b60, 0xaa1d03ef, 0xa8c179fd, 0xd65f03c0,
@@ -121,8 +131,8 @@ namespace mihelper {
         const auto layout = window(image, phone_layout, task_count_branch);
         const auto dock = window(image, dock_opacity, 19);
         const auto empty = window(image, dock_empty, 5);
-        const auto tail = window(image, dock_button_exit, 31,
-                                 Function{dock_button->end, dock_button->begin + 0x900});
+        auto tail = window(image, dock_button_build, 31,
+                           Function{dock_button->end, dock_button->begin + 0x900});
         if (!consumed || !layout || !dock || !empty || !tail) return false;
 
         const auto word = [&](Function owner, size_t index) {
@@ -154,8 +164,7 @@ namespace mihelper {
             target(*phone_owner, 39) != target(*empty, 4) ||
             !empty_offset || empty_offset != imm12(word(*consumed, 11)) * 8 ||
             word(*dock_button, 8) != dock_button_entry[8] ||
-            target(*tail, 5) != target(*tail, 12) || target(*tail, 5) != target(*tail, 19) ||
-            field(*tail, 28) != field(*tail, 36))
+            target(*tail, 5) != target(*tail, 12) || target(*tail, 5) != target(*tail, 19))
             return false;
         // The Dock widget has one normal return. Limit the tail to its owner.
         for (auto pc = dock_button->end; pc < tail->begin; pc += 4)
@@ -163,12 +172,36 @@ namespace mihelper {
                 (code.word(pc) == 0xa9bf79fd && code.word(pc + 4) == 0xaa0f03fd))
                 return false;
 
+        // In both paths replace X0 only after the final widget is reloaded.
+        if (code.word(tail->end) == dock_return[0]) {
+            if (field(*tail, 28) != field(*tail, 36)) return false;
+        } else {
+            const Function wrapper{tail->end, tail->end + sizeof(dock_wrapper)};
+            // The builder reloads its original arguments, then passes the saved
+            // child to the same allocator/constructor pair used for the child.
+            if (!window(image, dock_wrapper, 16, wrapper) ||
+                field(*dock_button, 3) != field(*tail, 36) ||
+                field(*dock_button, 7) != field(wrapper, 2) ||
+                field(*tail, 28) != field(wrapper, 23) ||
+                target(*tail, 27) != target(wrapper, 18) ||
+                target(*tail, 35) != target(wrapper, 28) ||
+                !dart::field(field(wrapper, 0)) ||
+                field(wrapper, 3) != field(wrapper, 20) ||
+                field(wrapper, 17) != field(wrapper, 21) ||
+                field(wrapper, 19) != field(wrapper, 29))
+                return false;
+            tail->end = wrapper.end;
+        }
+        const Function exit{tail->end, tail->end + sizeof(dock_return)};
+        if (!window(image, dock_return, 0, exit)) return false;
+        tail->end = exit.end;
+
         const auto site = [&](Function owner, size_t i, ClearButtonAction action) {
             return ClearButtonSite{owner.begin + i * 4, word(owner, i), action};
         };
         using Action = ClearButtonAction;
         plan = {{site(*phone_owner, 20, Action::Show), site(*phone_owner, 44, Action::HidePhone),
-                 site(*dock, 8, Action::Show), site(*tail, 37, Action::HideDock),
+                 site(*dock, 8, Action::Show), site(exit, 0, Action::HideDock),
                  site(*layout, task_count_branch, Action::ShowWhenEmpty),
                  site(*consumed, task_count_branch, Action::ShowWhenEmpty)},
                 {*phone_owner, *consumed, *dock, *empty, *dock_button, *tail, *layout},

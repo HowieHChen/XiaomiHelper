@@ -113,6 +113,30 @@ namespace mihelper::detail {
             return false;
         }
 
+        // Express the flag relative to the mutex, as in the swipe-start store.
+        // Some getters save the outer receiver and advance X0 to the mutex.
+        std::optional<unsigned> hold_field(const ElfSnapshot &im, Function getter, uint64_t at) {
+            const auto load = word(im, at);
+            if (!ldr_b(load)) return {};
+            const auto base = rn(load);
+            if (base == 0) return imm12(load);
+            if (base == 31 || at < getter.begin + 28) return {};
+            const auto save = word(im, at - 28), add = word(im, at - 24);
+            const auto acquire = word(im, at - 20), busy = word(im, at - 16);
+            const auto set = word(im, at - 12), store = word(im, at - 8);
+            const auto retry = word(im, at - 4);
+            if (!move_x(save) || rd(save) != base || rm(save) != 0 ||
+                !add_imm(add) || rn(add) != 0 || rd(add) != 0 || imm12(add) >= imm12(load) ||
+                (acquire & 0xffffffe0) != 0x085ffc00 || rd(acquire) == base ||
+                rd(acquire) == 0 || rd(acquire) == 31 ||
+                !cbnz(busy) || rd(busy) != rd(acquire) || !one(set, rd(acquire)) ||
+                (store & 0xffe0ffe0) != 0x08007c00 || rd(store) != rd(acquire) ||
+                rm(store) == base || rm(store) == 0 || rm(store) == 31 ||
+                rm(store) == rd(store) || !cbnz(retry) || rd(retry) != rm(store))
+                return {};
+            return imm12(load) - imm12(add);
+        }
+
         struct ReadyGuards {
             Function caller{}, getter{};
             uint64_t flag = 0, compare = 0;
@@ -184,13 +208,14 @@ namespace mihelper::detail {
                         std::optional<unsigned> field;
                         bool returned = false, captured = false;
                         for (uint64_t at = getter->begin; at + 4 <= getter->end; at += 4) {
-                            auto v = word(im, at);
-                            if (!ldr_b(v) || rn(v) != 0) continue;
+                            const auto offset = hold_field(im, *getter, at);
+                            if (!offset) continue;
+                            const auto v = word(im, at);
                             if (field) {
                                 field.reset();
                                 break;
                             }
-                            field = imm12(v);
+                            field = *offset;
                             if (at + 28 > getter->end) continue;
                             const auto lock = word(im, at + 4), compare_lock = word(im, at + 8);
                             const auto panic = word(im, at + 12), unlock = word(im, at + 16);
@@ -285,16 +310,31 @@ namespace mihelper::detail {
         }
 
         bool ball_latch(const ElfSnapshot &im, Function f, uint64_t call) {
-            // BL; LDR Xn,[self,...]; MOV Wt,1; STRB Wt,[self,field]. W0 is discarded.
-            auto load = word(im, call + 4), one_word = word(im, call + 8), store = word(im,
-                                                                                        call + 12);
-            if ((load & 0xffc00000) != 0xf9400000 || !str_b(store) || rn(load) != rn(store) ||
-                rn(store) < 19 || rn(store) > 28 || !one(one_word, rd(store)))
+            if (call + 16 > f.end) return false;
+            const auto first = word(im, call + 4), set = word(im, call + 8);
+            const bool indexed = move_x(first);
+            if (indexed && call + 20 > f.end) return false;
+            const auto load = indexed ? word(im, call + 12) : first;
+            const auto store = word(im, call + (indexed ? 16 : 12));
+            const auto self = indexed ? rm(first) : rn(load);
+            if (!str_b(store) || rn(load) != rn(store) || self < 19 || self > 28 ||
+                !one(set, rd(store)) || rd(store) == rn(store))
                 return false;
+            int64_t field = imm12(store);
+            if (indexed) {
+                // MOV copy,self; MOV Wt,1; LDR Xn,[copy,#delta]!; STRB Wt,[copy,#field].
+                if ((load & 0xffe00c00) != 0xf8400c00 || rn(load) != rd(first) ||
+                    rn(load) < 19 || rn(load) > 28 || rd(load) == rn(load) ||
+                    rd(load) == rd(store))
+                    return false;
+                field += sign((load >> 12) & 511, 9);
+            } else if ((load & 0xffc00000) != 0xf9400000) {
+                return false;
+            }
             unsigned checks = 0;
             for (uint64_t pc = f.begin; pc + 8 < call; pc += 4) {
                 auto l = word(im, pc), b = word(im, pc + 4);
-                if (ldr_b(l) && rn(l) == rn(store) && imm12(l) == imm12(store) &&
+                if (ldr_b(l) && rn(l) == self && imm12(l) == field &&
                     tbnz(b) && rd(b) == rd(l) && test_target(b, pc + 4) < call)
                     ++checks;
             }

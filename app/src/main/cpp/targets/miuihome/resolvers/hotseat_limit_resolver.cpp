@@ -101,7 +101,9 @@ namespace mihelper {
                                     (expected & 0x3f200c00) == 0x3c000000) && rn(expected) == 29;
                 const bool capacity_immediate = expected == 0xf100007f || expected == 0x91000021;
                 const auto mask = stack ? UINT32_MAX : capacity_immediate ? 0xffc003ff :
-                                  expected == 0x54000001 ? 0xff00001f : AotCode::mask(expected);
+                                                       expected == 0x54000001 ? 0xff00001f
+                                                                              : AotCode::mask(
+                                                               expected);
                 if ((code.word(start) & mask) != (expected & mask)) return false;
                 start += 4;
             }
@@ -201,8 +203,10 @@ namespace mihelper {
                 0xfc4b7022, 0x6e231c63, 0x1e632040, 0x5400008d,
         });
         const auto count_slot = dart::displacement(code.word(position->begin + 16));
+        // The tagged controller's double can be only 4-byte aligned. All three
+        // LDUR D sites must agree on its offset, and the callback uses memcpy.
         if (!position_width || !dart::slot(count_slot) || screen_width < 7 || count < 7 ||
-            (screen_width & 7) != 7 || (count & 7) != 7 ||
+            !dart::field(screen_width) || (count & 7) != 7 ||
             screen_width != dart::displacement(code.word(*position_width)) ||
             screen_width != dart::displacement(code.word(width->begin + 20)) ||
             count != dart::displacement(code.word(width->begin + 24)) ||

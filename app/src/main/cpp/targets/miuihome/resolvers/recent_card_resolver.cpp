@@ -46,6 +46,78 @@ namespace mihelper {
             return offset;
         }
 
+        // Independently follow State -> Widget -> layout type in the dismissal
+        // producer and the slow-release branch. Both compare against the same
+        // pool object. Decode the offsets from the code, never from a ROM table.
+        std::optional<F> layout_read(const AotCode &c, F owner, uint64_t begin,
+                                     uint32_t state, bool release) {
+            const auto widget_reg = release ? 3u : 1u;
+            const auto type_reg = release ? 1u : 2u;
+            const auto size = (release ? 12u : 11u) * 4;
+            if (begin + size > owner.end) return {};
+            const auto read = unique(c, {begin, owner.end - size + 4}, [&](auto pc) {
+                if (c.word(pc) != state ||
+                    !memory(c.word(pc + 4), 0xb8400000, 0, widget_reg) ||
+                    c.word(pc + 8) != (release ? 0x8b1c8063u : 0x8b1c8021u))
+                    return false;
+                if (release && !memory(c.word(pc + 12), 0xf8000000, 29, widget_reg))
+                    return false;
+                const auto type = pc + (release ? 24 : 20);
+                const auto null_branch = c.word(type - 4), different = c.word(type + 20);
+                const auto forward = [&](uint32_t branch, uint64_t at) {
+                    const auto target = conditional_target(branch, at);
+                    return target > type + 20 && target < owner.end;
+                };
+                return c.word(type - 8) == (0x6b16001fu | widget_reg << 5) &&
+                       (null_branch & 0xff00001f) == 0x54000000 && forward(null_branch, type - 4) &&
+                       memory(c.word(type), 0xb8400000, widget_reg, type_reg) &&
+                       c.word(type + 4) == (release ? 0x8b1c8021u : 0x8b1c8042u) &&
+                       (c.word(type + 8) & 0xffc003ff) == 0x91400370 &&
+                       (c.word(type + 12) & 0xffc003ff) == 0xf9400210 &&
+                       c.word(type + 16) == (0x6b10001fu | type_reg << 5) &&
+                       (different & 0xff00001f) == 0x54000001 && forward(different, type + 20);
+            });
+            if (!read) return {};
+            return F{*read, *read + size};
+        }
+
+        bool verify_layout(const AotCode &c, F producer, RecentCardPlan &p) {
+            // The first eight bytes hold the object header (tagged offset -1).
+            if (p.widget_field < 7 || p.type_field < 7) return false;
+            const auto compare = p.sites.back().offset;
+            const auto state = c.word(compare - 24);
+            const auto saved = c.word(producer.begin + 16);
+            const auto reload = c.word(producer.begin + 44);
+            if (!memory(state, 0xf8400000, 29, 0) || displacement(state) != p.state_slot ||
+                !memory(saved, 0xf8000000, 29, 1) || !memory(reload, 0xf8400000, 29, 0) ||
+                displacement(saved) != displacement(reload))
+                return false;
+
+            // Stay inside the frame containing the verified velocity/scale test.
+            auto entry = compare;
+            while (entry >= 4 && compare - entry < 4096 && c.word(entry) != 0xa9bf79fd)
+                entry -= 4;
+            const auto release = c.framed_function(entry);
+            const auto dismiss = c.framed_function(producer.begin);
+            const auto rejected = conditional_target(c.word(compare + 4), compare + 4);
+            if (!release || !dismiss || rejected >= release->end) return false;
+            const auto dismiss_read = layout_read(c, *dismiss, producer.begin + 26 * 4, reload,
+                                                  false);
+            const auto release_read = layout_read(c, *release, rejected, state, true);
+            if (!dismiss_read || !release_read) return false;
+            for (const auto read: {*dismiss_read, *release_read})
+                if (displacement(c.word(read.begin + 4)) != p.widget_field ||
+                    displacement(c.word(read.end - 24)) != p.type_field)
+                    return false;
+            // ADD from PP and LDR together identify the compared layout constant.
+            for (const auto back: {16u, 12u})
+                if (c.word(dismiss_read->end - back) != c.word(release_read->end - back))
+                    return false;
+            p.functions.push_back(*dismiss_read);
+            p.functions.push_back(*release_read);
+            return true;
+        }
+
         bool release_threshold(const ElfSnapshot &image, const AotCode &c, RecentCardPlan &p) {
             std::optional<uint64_t> found;
             for (const auto &segment: image.headers) {
@@ -88,8 +160,10 @@ namespace mihelper {
                     unsigned velocity_reads = 0;
                     bool returns_false = false;
                     uint64_t local_end = fast;
-                    for (; local_end < fast + 256 && image.contains(local_end, 8, PF_R | PF_X); local_end += 4) {
-                        if (const auto value = pool_offset(c, local_end); value && *value != *constant) {
+                    for (; local_end < fast + 256 &&
+                           image.contains(local_end, 8, PF_R | PF_X); local_end += 4) {
+                        if (const auto value = pool_offset(c, local_end); value &&
+                                                                          *value != *constant) {
                             if (!velocity_pool) velocity_pool = *value;
                             if (*velocity_pool == *value) ++velocity_reads;
                         }
@@ -224,8 +298,73 @@ namespace mihelper {
             return sites.y - 36;
         }
 
+        bool widget_alpha(const AotCode &c, const WidgetStores &stores, uint64_t source,
+                          int32_t alpha_field) {
+            const auto alpha_slot = displacement(c.word(stores.alpha - 4));
+            const auto swipe_slot = displacement(c.word(source + 8));
+            const auto alpha_source = unique(c, {stores.y + 4, stores.alpha - 8},
+                                             [&](auto pc) {
+                                                 const auto load = c.word(pc);
+                                                 return memory(load, 0xfc400000, rn(load),
+                                                               rd(load)) &&
+                                                        displacement(load) == alpha_field &&
+                                                        memory(c.word(pc - 12), 0xf8400000, 29,
+                                                               rn(load)) &&
+                                                        displacement(c.word(pc - 12)) ==
+                                                        swipe_slot &&
+                                                        memory(c.word(pc - 8), 0xfc400000, rn(load),
+                                                               rd(c.word(pc - 8))) &&
+                                                        memory(c.word(pc - 4), 0xfc000000, 29,
+                                                               rd(c.word(pc - 8)));
+                                             });
+            const auto clamp_call = stores.alpha - 20;
+            const auto clamped = c.word(clamp_call + 4);
+            const auto boxed = c.word(clamp_call - 12);
+            if (!alpha_source || *alpha_source >= clamp_call - 12 ||
+                !direct_target(c, clamp_call) ||
+                !memory(boxed, 0xfc000000, 1, rd(c.word(*alpha_source))) ||
+                !memory(clamped, 0xfc400000, 0, rd(clamped)) ||
+                displacement(clamped) != displacement(boxed) ||
+                !memory(c.word(clamp_call + 8), 0xfc000000, 29, rd(clamped)) ||
+                displacement(c.word(clamp_call + 8)) != alpha_slot)
+                return false;
+            return true;
+        }
+
+        struct FollowSites {
+            uint64_t y, scale, alpha;
+        };
+
+        // The matrix helper can coexist with a widget-based stack renderer.
+        // Its shape fixes the registers, but not the frame slots, object fields
+        // or call destinations. Tie all three to the selected drag/exit graph.
+        std::optional<FollowSites> matrix_follow(const AotCode &c, F follow,
+                                                 const RecentCardPlan &p,
+                                                 uint64_t exit_y, uint64_t exit_scale,
+                                                 uint64_t exit_alpha) {
+            if (state_slot(c, follow) != p.state_slot) return {};
+            // Instruction indices in the already matched recent_shapes::follow.
+            constexpr size_t translate = 18, scale_box = 35, alpha_box = 52;
+            const auto at = [&](size_t i) { return follow.begin + i * 4; };
+            const auto offset = [&](size_t i) { return displacement(c.word(at(i))); };
+            for (size_t i: {14u, 22u, 39u})
+                if (offset(i) != p.state_slot || offset(i + 1) != p.swipe_field) return {};
+            if (offset(17) != p.y_field || offset(25) != p.scale_field ||
+                offset(42) != p.alpha_field || offset(scale_box) != p.double_field ||
+                offset(alpha_box) != p.double_field || offset(56) != p.double_field ||
+                offset(7) == p.state_slot || offset(10) != offset(7) ||
+                offset(translate) != offset(7) || offset(scale_box + 1) != offset(7) ||
+                direct_target(c, at(translate + 3)) != direct_target(c, exit_y + 12) ||
+                direct_target(c, at(scale_box + 3)) != direct_target(c, exit_scale + 12) ||
+                direct_target(c, at(alpha_box + 3)) != direct_target(c, exit_alpha + 12))
+                return {};
+            // D1 feeds translation. D0 feeds each boxed scalar before scale/clamp.
+            return FollowSites{at(translate), at(scale_box), at(alpha_box)};
+        }
+
         bool resolve_widget_rendering(const ElfSnapshot &image, const AotCode &c,
                                       F normal, F stack, F wrapper, F root,
+                                      std::optional<F> matrix,
                                       RecentCardPlan &out, const char *&reason) {
             RecentCardPlan p;
             reason = "Dart widget rendering dispatcher missing or ambiguous";
@@ -259,13 +398,17 @@ namespace mihelper {
                 follow = f;
                 follow_stores = stores;
             }
+            if (matrix && !c.calls(*drag, matrix->begin).empty()) {
+                if (follow) return false;
+                follow = matrix;
+            }
             if (!follow || !one_call(c, *drag, *follow, p.follow_return)) return false;
             p.state_slot = state_slot(c, *drag);
             if (!frame_slot(c, *drag, p.state_slot) ||
                 !memory(c.word(p.follow_return - 12), 0xf8400000, 29, 1) ||
                 displacement(c.word(p.follow_return - 12)) != p.state_slot)
                 return false;
-            p.follow_state_in_parent = true;
+            p.follow_state_in_parent = follow_stores.has_value();
             const auto raw = unique(c, {drag->begin, drag->begin + 48}, [&](auto pc) {
                 return memory(c.word(pc), 0xfc000000, 29, 0);
             });
@@ -283,12 +426,8 @@ namespace mihelper {
             p.scale_field = fields[0];
             p.y_field = fields[1];
             p.alpha_field = fields[2];
-            const auto source = *offset_source(c, *follow_stores, 1);
-            p.swipe_field = displacement(c.word(source));
             const auto stack_source = offset_source(c, *stack_stores, 0);
-            if (!field(p.swipe_field) || !stack_source ||
-                displacement(c.word(*stack_source)) != p.swipe_field ||
-                displacement(c.word(source + 12)) != p.y_field ||
+            if (!stack_source || !field(p.swipe_field = displacement(c.word(*stack_source))) ||
                 displacement(c.word(*stack_source + 12)) != p.y_field)
                 return false;
             auto state_reload = *stack_source - 4;
@@ -314,44 +453,22 @@ namespace mihelper {
                              displacement(c.word(pc + 12)) == scale_slot));
                 }).has_value();
             };
-            if (!follows_scale(*follow_stores, source) ||
-                !follows_scale(*stack_stores, *stack_source))
-                return false;
-            const auto alpha_slot = displacement(c.word(follow_stores->alpha - 4));
-            const auto swipe_slot = displacement(c.word(source + 8));
-            const auto alpha_source = unique(c, {follow_stores->y + 4, follow_stores->alpha - 8},
-                                             [&](auto pc) {
-                                                 const auto load = c.word(pc);
-                                                 return memory(load, 0xfc400000, rn(load),
-                                                               rd(load)) &&
-                                                        displacement(load) == p.alpha_field &&
-                                                        memory(c.word(pc - 12), 0xf8400000, 29,
-                                                               rn(load)) &&
-                                                        displacement(c.word(pc - 12)) ==
-                                                        swipe_slot &&
-                                                        memory(c.word(pc - 8), 0xfc400000, rn(load),
-                                                               rd(c.word(pc - 8))) &&
-                                                        memory(c.word(pc - 4), 0xfc000000, 29,
-                                                               rd(c.word(pc - 8)));
-                                             });
-            const auto clamp_call = follow_stores->alpha - 20;
-            const auto clamped = c.word(clamp_call + 4);
-            const auto boxed = c.word(clamp_call - 12);
-            if (!alpha_source || *alpha_source >= clamp_call - 12 ||
-                !direct_target(c, clamp_call) ||
-                !memory(boxed, 0xfc000000, 1, rd(c.word(*alpha_source))) ||
-                !memory(clamped, 0xfc400000, 0, rd(clamped)) ||
-                displacement(clamped) != displacement(boxed) ||
-                !memory(c.word(clamp_call + 8), 0xfc000000, 29, rd(clamped)) ||
-                displacement(c.word(clamp_call + 8)) != alpha_slot)
-                return false;
+            if (!follows_scale(*stack_stores, *stack_source)) return false;
+            if (follow_stores) {
+                const auto source = *offset_source(c, *follow_stores, 1);
+                if (displacement(c.word(source)) != p.swipe_field ||
+                    displacement(c.word(source + 12)) != p.y_field ||
+                    !follows_scale(*follow_stores, source) ||
+                    !widget_alpha(c, *follow_stores, source, p.alpha_field))
+                    return false;
+            }
 
             reason = "Dart widget dismissal consumers missing or ambiguous";
             std::optional<F> dismiss;
             std::optional<WidgetStores> stack_exit;
             for (const auto f: children) {
                 const auto stores = widget_stores(c, f, true);
-                if (!stores || !same_widget(c, *stores, *follow_stores)) continue;
+                if (!stores || !same_widget(c, *stores, *stack_stores)) continue;
                 if (dismiss) return false;
                 dismiss = f;
                 stack_exit = stores;
@@ -426,9 +543,18 @@ namespace mihelper {
             p.widget_field = displacement(c.word(producer->begin + 12 * 4));
             p.type_field = displacement(c.word(producer->begin + 16 * 4));
             if (!field(p.widget_field) || !field(p.type_field)) return false;
-            p.follow_y_register = rd(c.word(follow_stores->y));
-            p.follow_scale_register = rd(c.word(follow_stores->scale));
-            p.follow_alpha_register = rd(c.word(follow_stores->alpha));
+            FollowSites sites{};
+            if (follow_stores) {
+                sites = {follow_stores->y, follow_stores->scale, follow_stores->alpha};
+                p.follow_y_register = rd(c.word(sites.y));
+                p.follow_scale_register = rd(c.word(sites.scale));
+                p.follow_alpha_register = rd(c.word(sites.alpha));
+            } else {
+                reason = "Dart matrix follow fields or exit calls differ";
+                const auto matched = matrix_follow(c, *follow, p, *ey, *es, *ea);
+                if (!matched) return false;
+                sites = *matched;
+            }
             p.stack_y_register = rd(c.word(stack_stores->y));
             p.stack_scale_register = rd(c.word(stack_stores->scale));
             p.stack_exit_scale_register = rd(c.word(stack_exit->scale));
@@ -436,9 +562,9 @@ namespace mihelper {
                 return RecentSite{pc, c.word(pc), action};
             };
             using Action = RecentAction;
-            p.sites = {site(follow_stores->y, Action::FollowY),
-                       site(follow_stores->scale, Action::FollowScale),
-                       site(follow_stores->alpha, Action::FollowAlpha),
+            p.sites = {site(sites.y, Action::FollowY),
+                       site(sites.scale, Action::FollowScale),
+                       site(sites.alpha, Action::FollowAlpha),
                        site(stack_stores->y, Action::StackY),
                        site(stack_stores->scale, Action::StackScale),
                        site(*ey, Action::ExitY), site(*es, Action::ExitScale),
@@ -446,10 +572,12 @@ namespace mihelper {
                        site(stack_exit->scale, Action::StackExitScale)};
             p.functions = {normal, stack, wrapper, *drag, *follow, *dismiss, *exit, root,
                            *producer};
-            for (const auto addr: {follow_stores->offset_class, follow_stores->widget_class})
+            for (const auto addr: {stack_stores->offset_class, stack_stores->widget_class})
                 p.functions.push_back({addr, addr + 12});
             reason = "Dart release scale/velocity fallback missing or ambiguous";
             if (!release_threshold(image, c, p)) return false;
+            reason = "Dart widget/type fields disagree across dismissal and release";
+            if (!verify_layout(c, *producer, p)) return false;
             out = std::move(p);
             reason = nullptr;
             return true;
@@ -468,8 +596,8 @@ namespace mihelper {
                 producer = c.unique(recent_shapes::producer);
         if (!normal || !stack || !wrapper || !root) return false;
         if (!drag || !follow || !dismiss || !exit || !producer)
-            return resolve_widget_rendering(image, c, *normal, *stack, *wrapper, *root, out,
-                                            reason);
+            return resolve_widget_rendering(image, c, *normal, *stack, *wrapper, *root,
+                                            follow, out, reason);
         RecentCardPlan p;
         p.functions = {*normal, *stack, *wrapper, *drag, *follow, *dismiss, *exit, *root,
                        *producer};
@@ -629,6 +757,8 @@ namespace mihelper {
         }
         reason = "Dart release scale/velocity fallback missing or ambiguous";
         if (!release_threshold(image, c, p)) return false;
+        reason = "Dart widget/type fields disagree across dismissal and release";
+        if (!verify_layout(c, *producer, p)) return false;
         out = std::move(p);
         reason = nullptr;
         return true;

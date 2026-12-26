@@ -80,6 +80,9 @@ namespace mihelper {
                 0x91400370, 0xf9400210, 0xf90001f0, 0xf9402b64, 0x94000000,
                 0xb8400001, 0x8b1c8021, 0x94000000, 0x37200080, 0x91400361, 0xf9400021,
                 0x14000003, 0x91400361, 0xf9400021, 0xf81f03a1,
+                // The folder title reads another static field after saving its
+                // color. A second widget shares the prefix but tests W0 again.
+                0xf9403f40, 0xf9400000, 0x6b16001f, 0x540001e1,
         };
 
         template<size_t N>
