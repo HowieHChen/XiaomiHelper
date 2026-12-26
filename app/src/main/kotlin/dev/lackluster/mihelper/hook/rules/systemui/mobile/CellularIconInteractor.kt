@@ -2,6 +2,7 @@ package dev.lackluster.mihelper.hook.rules.systemui.mobile
 
 import android.os.Handler
 import android.os.Looper
+import android.telephony.SubscriptionManager
 import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat
 import dev.lackluster.mihelper.hook.rules.systemui.compat.FlowCompat.collectFlow
 import dev.lackluster.mihelper.hook.rules.systemui.compat.IStateFlowCompat
@@ -55,8 +56,8 @@ internal object CellularIconInteractor {
             current, sources.scope, ReadonlyStateFlowCompat<Boolean>().of(sources.airplaneMode)
         ) { current.airplaneMode = it }
         current.jobs += collect(
-            current, sources.scope, ReadonlyStateFlowCompat<Int>().of(sources.defaultDataSubId)
-        ) { current.defaultDataSubId = it }
+            current, sources.scope, ReadonlyStateFlowCompat<Int?>().of(sources.defaultDataSubId)
+        ) { current.defaultDataSubId = it ?: SubscriptionManager.INVALID_SUBSCRIPTION_ID }
     }
 
     // 一次更新两卡快照。Wi-Fi 可用性只收集一个宿主源，换源时取消旧收集。

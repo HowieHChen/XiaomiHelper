@@ -39,7 +39,7 @@ object StackedMobileIcon : BaseHooker() {
     private const val RELOAD_SCOPE = "scope"
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
-    private val configFlow by lazy { MutableStateFlowCompat<StackedMobileConfig>(null) }
+    private val configFlow by lazy { MutableStateFlowCompat(StackedMobileConfig.getCurrentConfig()) }
     private val defFontPath by lazy {
         SystemProperties.get("ro.miui.ui.font.mi_font_path", VARIABLE_FONT_DEFAULT_PATH)
     }
