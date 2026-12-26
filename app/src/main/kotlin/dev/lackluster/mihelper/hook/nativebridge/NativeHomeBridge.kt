@@ -38,6 +38,9 @@ object NativeHomeBridge : BaseHooker() {
     @SuppressLint("StaticFieldLeak")
     private lateinit var verifier: NativeHomeCallerVerifier
     private val lastReport = AtomicReference<NativeHomeProtocol.Request?>(null)
+    @SuppressLint("StaticFieldLeak")
+    @Volatile
+    private var responder: NativeHomeStatusResponder? = null
     private val reportTask = Any()
     private val actionHandler by lazy { Handler(Looper.getMainLooper()) }
     private val createContextAsUser by lazy {
@@ -66,10 +69,15 @@ object NativeHomeBridge : BaseHooker() {
                 reply.writeInt(if (handleLineGesture(data)) 1 else 0)
                 return@hook result(true)
             }
+            val receiver = responder
+            val errors: ByteArray?
             val request = try {
                 data.enforceInterface(NativeHomeProtocol.DESCRIPTOR)
-                if (data.dataAvail() != NativeHomeProtocol.REQUEST_BYTES) return@hook result(false)
-                NativeHomeProtocol.readRequest(data::readInt, data::readLong)
+                if (data.dataAvail() < NativeHomeProtocol.REQUEST_HEADER_BYTES) return@hook result(false)
+                val header = NativeHomeProtocol.readRequest(data::readInt, data::readLong)
+                errors = NativeHomeProtocol.readErrors(header.version, data.dataAvail(), data::createByteArray)
+                if (data.dataAvail() != 0) return@hook result(false)
+                header
             } catch (_: RuntimeException) {
                 return@hook result(false)
             }
@@ -81,6 +89,9 @@ object NativeHomeBridge : BaseHooker() {
                 snapshot,
                 request.version
             )
+            if (allowed && snapshot.available && receiver != null) {
+                verifier.systemContext()?.let { receiver.report(it, Binder.getCallingPid(), errors) }
+            }
             if (allowed && lastReport.getAndSet(request) != request) {
                 HostExecutor.execute(reportTask, backgroundTask = {
                     if (isActive) d { "Native Home Binder status=${request.status}, modes=${request.modes}, appliedRevision=${request.revision}" }
@@ -108,10 +119,13 @@ object NativeHomeBridge : BaseHooker() {
     }
 
     override fun onStart() {
+        responder = NativeHomeStatusResponder()
         control.start()
     }
 
     override fun onStop() {
+        responder?.close()
+        responder = null
         control.stop()
     }
 

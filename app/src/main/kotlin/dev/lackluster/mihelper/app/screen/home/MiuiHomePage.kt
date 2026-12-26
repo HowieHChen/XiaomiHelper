@@ -1,21 +1,27 @@
-package dev.lackluster.mihelper.app.screen
+package dev.lackluster.mihelper.app.screen.home
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lackluster.hyperx.ui.layout.HyperXPage
 import dev.lackluster.hyperx.ui.preference.ItemPosition
 import dev.lackluster.hyperx.ui.preference.SwitchPreference
+import dev.lackluster.hyperx.ui.preference.core.rememberPreferenceState
+import dev.lackluster.hyperx.ui.preference.itemAnimated
 import dev.lackluster.hyperx.ui.preference.itemPreferenceGroup
 import dev.lackluster.mihelper.R
 import dev.lackluster.mihelper.app.component.RebootActionItem
-import dev.lackluster.hyperx.ui.preference.core.rememberPreferenceState
+import dev.lackluster.mihelper.app.utils.compose.AnimatedColumn
 import dev.lackluster.mihelper.app.widget.preference.DropDownOption
 import dev.lackluster.mihelper.app.widget.preference.DropDownPreference
+import dev.lackluster.mihelper.data.NativeHomeDiagnostics
 import dev.lackluster.mihelper.data.Scope
 import dev.lackluster.mihelper.data.preference.Preferences
 import dev.lackluster.mihelper.utils.Device
+import org.koin.androidx.compose.koinViewModel
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val backHapticOptions = listOf(
@@ -37,7 +43,10 @@ private val recentsClearButtonOptions = listOf(
 )
 
 @Composable
-fun MiuiHomePage() {
+fun MiuiHomePage(viewModel: MiuiHomeViewModel = koinViewModel()) {
+    val report by viewModel.diagnostics.collectAsStateWithLifecycle(
+        minActiveState = Lifecycle.State.RESUMED
+    )
     val tintColor = MiuixTheme.colorScheme.onSurfaceSecondary
 
     val lineGestureActionOptions = remember(tintColor) {
@@ -64,29 +73,38 @@ fun MiuiHomePage() {
             RebootActionItem(
                 appName = stringResource(R.string.scope_miui_home),
                 appPkg = arrayOf(Scope.MIUI_HOME, Scope.PERSONAL_ASSIST),
+                onReboot = { if (it) viewModel.onHomeReboot() },
             )
         }
     ) {
+        itemAnimated(
+            key = "HOME_STATUS_CARD"
+        ) {
+            HomeStatusCard(report)
+        }
         itemPreferenceGroup(
             titleRes = R.string.ui_title_home_anim,
-            position = ItemPosition.First
         ) {
             SwitchPreference(
                 key = Preferences.MiuiHome.DISABLE_ICON_ZOOM_ANIM,
                 title = stringResource(R.string.home_anim_icon_zoom),
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.ICON_ANIM)
             SwitchPreference(
                 key = Preferences.MiuiHome.DISABLE_ICON_DARKEN_ANIM,
                 title = stringResource(R.string.home_anim_icon_darken),
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.ICON_ANIM)
             SwitchPreference(
                 key = Preferences.MiuiHome.DISABLE_FOLDER_ZOOM_ANIM,
                 title = stringResource(R.string.home_anim_folder_zoom),
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.ICON_ANIM)
             SwitchPreference(
                 key = Preferences.MiuiHome.DISABLE_FOLDER_DARKEN_ANIM,
                 title = stringResource(R.string.home_anim_folder_icon_darken),
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.ICON_ANIM)
         }
 //        itemPreferenceGroup(
 //            titleRes = R.string.ui_title_home_folder,
@@ -106,12 +124,13 @@ fun MiuiHomePage() {
                 title = stringResource(R.string.home_gesture_back_haptic),
                 options = backHapticOptions,
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.BACK_HAPTIC)
             SwitchPreference(
                 key = Preferences.MiuiHome.FIX_PREDICTIVE_BACK_PROG,
                 title = stringResource(R.string.home_gesture_fix_predictive_back),
                 summary = stringResource(R.string.home_gesture_fix_predictive_back_tips),
             )
-            // (被注释的代码也用新架构重写并保留注释，随时可以解开使用)
+            report?.FeatureError(NativeHomeDiagnostics.Feature.PREDICTIVE_BACK)
             /*
             val quickSwitch = rememberSettingState(Pref.Key.MiuiHome.QUICK_SWITCH)
             SwitchPreference(
@@ -146,12 +165,14 @@ fun MiuiHomePage() {
                 summary = stringResource(R.string.home_gesture_line_long_press_tips),
                 options = lineGestureActionOptions,
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.LINE_GESTURE)
             DropDownPreference(
                 key = Preferences.MiuiHome.LINE_GESTURE_DOUBLE_TAP,
                 title = stringResource(R.string.home_gesture_line_double_tap),
                 summary = stringResource(R.string.home_gesture_line_double_tap_tips),
                 options = lineGestureActionOptions,
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.LINE_GESTURE)
 //            DropDownPreference(
 //                key = Preferences.MiuiHome.LINE_GESTURE_SINGLE_TAP,
 //                title = stringResource(R.string.home_gesture_line_single_tap),
@@ -166,6 +187,7 @@ fun MiuiHomePage() {
                 key = Preferences.MiuiHome.OPT_RECENT_CARD_ANIM,
                 title = stringResource(R.string.home_recent_dismiss_anim),
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.RECENT_CARD)
             val clearButton = rememberPreferenceState(Preferences.MiuiHome.RECENT_CLEAR_BUTTON)
             DropDownPreference(
                 title = stringResource(R.string.home_recent_clear_all),
@@ -173,17 +195,19 @@ fun MiuiHomePage() {
                 onValueChange = { clearButton.value = it },
                 options = recentsClearButtonOptions,
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.CLEAR_BUTTON)
 //            AnimatedVisibility(visible = clearButton.value == 2 && !Device.isPad) {
 //                SwitchPreference(
 //                    key = Preferences.MiuiHome.RECENT_MEM_INFO_CLEAR,
 //                    title = stringResource(R.string.home_recent_mem_info_clear),
 //                )
 //            }
-            AnimatedVisibility(visible = !Device.isPad) {
+            AnimatedColumn(visible = !Device.isPad) {
                 SwitchPreference(
                     key = Preferences.MiuiHome.SHOW_RECENT_REAL_MEMORY,
                     title = stringResource(R.string.home_recent_show_real_memory),
                 )
+                report?.FeatureError(NativeHomeDiagnostics.Feature.REAL_MEMORY)
             }
         }
         itemPreferenceGroup(
@@ -193,6 +217,7 @@ fun MiuiHomePage() {
                 key = Preferences.MiuiHome.REMOVE_REPORT,
                 title = stringResource(R.string.home_cleaner_remove_report)
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.REMOVE_REPORT)
         }
         itemPreferenceGroup(
             titleRes = R.string.ui_title_home_others,
@@ -202,6 +227,7 @@ fun MiuiHomePage() {
                 key = Preferences.MiuiHome.REMOVE_DOCK_NUM_LIMIT,
                 title = stringResource(R.string.home_others_dock_remove_num_limit),
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.HOTSEAT_LIMIT)
 //            SwitchPreference(
 //                key = Preferences.MiuiHome.RESTORE_MINUS_SETTING,
 //                title = stringResource(R.string.home_others_show_minus_setting),
@@ -211,18 +237,21 @@ fun MiuiHomePage() {
                 title = stringResource(R.string.home_others_hide_fake_navbar),
                 summary = stringResource(R.string.home_others_hide_fake_navbar_tips),
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.HIDE_FAKE_NAV_BAR)
             DropDownPreference(
                 key = Preferences.MiuiHome.FORCE_COLOR_TEXT_ICON,
                 title = stringResource(R.string.home_others_force_color_scheme_element),
                 summary = stringResource(R.string.home_others_force_color_scheme_element_tips),
                 options = forceColorSchemeOptions,
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.COLOR_SCHEME)
             DropDownPreference(
                 key = Preferences.MiuiHome.FORCE_COLOR_STATUS_BAR,
                 title = stringResource(R.string.home_others_force_color_scheme_statusbar),
                 summary = stringResource(R.string.home_others_force_color_scheme_statusbar_tips),
                 options = forceColorSchemeOptions,
             )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.COLOR_SCHEME)
             DropDownPreference(
                 key = Preferences.MiuiHome.FORCE_COLOR_MINUS,
                 title = stringResource(R.string.home_others_force_color_scheme_minus),

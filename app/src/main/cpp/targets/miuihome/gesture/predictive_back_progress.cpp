@@ -34,19 +34,22 @@ namespace mihelper {
         }
     }
 
-    bool prepare_predictive_back(const Image &image, const char *&reason, bool &retryable) {
+    bool prepare_predictive_back(const Image &image, const char *&reason, bool &retryable, HomeError &failure) {
         resolve::ElfSnapshot snapshot;
         resolve::SnapshotReadDiagnostics diagnostics;
         reason = "predictive live ELF read failed";
         retryable = false;
         if (!resolve::snapshot_live(image, snapshot, &diagnostics)) {
+            failure = HomeError::Snapshot;
             retryable = diagnostics.retryable;
             return false;
         }
+        failure = HomeError::Resolve;
         if (!resolve_predictive_back(snapshot, plan, reason)) return false;
         for (const auto f: plan.checks)
             for (auto pc = f.begin; pc < f.end; pc += 4)
                 if (!image.word(pc, snapshot.word(pc).value_or(0))) {
+                    failure = HomeError::Validation;
                     reason = "predictive source changed after snapshot";
                     return false;
                 }

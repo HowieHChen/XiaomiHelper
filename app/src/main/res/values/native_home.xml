@@ -1,0 +1,13 @@
+<resources>
+    <string name="home_diagnostic_title">Some launcher features are unavailable</string>
+    <string name="home_diagnostic_copy">Affected features: %1$d+. Tap to copy feedback.</string>
+    <string name="home_diagnostic_animations">Icon and folder animations</string>
+    <string name="home_diagnostic_gestures">Gesture bar actions</string>
+    <string name="home_diagnostic_colors">Label and status bar colors</string>
+    <string name="home_diagnostic_resolve">No matching hook target</string>
+    <string name="home_diagnostic_install">Hook installation failed</string>
+    <string name="home_diagnostic_snapshot">Could not read the launcher library</string>
+    <string name="home_diagnostic_validation">Hook target validation failed</string>
+    <string name="home_diagnostic_unknown">Unknown error (%1$d)</string>
+    <string name="home_diagnostic_detail">%1$s — %2$s</string>
+</resources>

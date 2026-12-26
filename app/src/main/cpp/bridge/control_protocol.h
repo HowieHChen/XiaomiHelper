@@ -6,7 +6,7 @@ namespace mihelper {
     constexpr int32_t kControlTransaction = 0x004d484e;
     constexpr int32_t kLineGestureTransaction = kControlTransaction + 1;
     constexpr int32_t kControlMagic = 0x4d484e32;
-    constexpr int32_t kControlVersion = 14;
+    constexpr int32_t kControlVersion = 15;
     constexpr int32_t kControlReplyBytes = 108;
     enum IconAnimOption : uint32_t {
         kIconZoom = 1,

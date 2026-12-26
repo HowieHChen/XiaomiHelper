@@ -1,11 +1,13 @@
 #pragma once
 
+#include "../home_errors.h"
+
 #include "core/image.h"
 #include "entry/native_api.h"
 #include <cstdint>
 
 namespace mihelper {
-    bool prepare_predictive_back(const Image &, const char *&reason, bool &retryable);
+    bool prepare_predictive_back(const Image &, const char *&reason, bool &retryable, HomeError &failure);
 
     bool install_predictive_back(const Image &, const NativeApiEntries *);
 

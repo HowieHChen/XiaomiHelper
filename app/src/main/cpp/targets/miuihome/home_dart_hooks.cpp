@@ -16,8 +16,10 @@
 #include <cstring>
 
 namespace mihelper {
-    void HomeDartHooks::prepare_installations(const ControlReply &reply, const NativeApiEntries *api) {
+    void HomeDartHooks::prepare_installations(const ControlReply &reply, const NativeApiEntries *api,
+                                              HomeErrors &errors) {
         struct FirstInstall {
+            HomeFeature feature;
             const char *name;
             State &state;
             bool pending;
@@ -26,21 +28,21 @@ namespace mihelper {
             bool admitted = false;
         };
         FirstInstall batch[] = {
-                {"IconAnim", icon_, reply.icon_anim_options && !icon_.checked,
+                {HomeFeature::IconAnim, "IconAnim", icon_, reply.icon_anim_options && !icon_.checked,
                  prepare_icon_anim, install_icon_anim},
-                {"RemoveReport", report_, reply.remove_report && !report_.checked,
+                {HomeFeature::RemoveReport, "RemoveReport", report_, reply.remove_report && !report_.checked,
                  prepare_remove_report, install_remove_report},
-                {"ClearButton", clear_button_, reply.clear_button_mode && !clear_button_.checked,
+                {HomeFeature::ClearButton, "ClearButton", clear_button_, reply.clear_button_mode && !clear_button_.checked,
                  prepare_clear_button, install_clear_button},
-                {"HideFakeNavBar", fake_nav_, reply.hide_fake_nav_bar && !fake_nav_.checked,
+                {HomeFeature::HideFakeNavBar, "HideFakeNavBar", fake_nav_, reply.hide_fake_nav_bar && !fake_nav_.checked,
                  prepare_hide_fake_nav_bar, install_hide_fake_nav_bar},
-                {"RemoveHotSeatNumLimit", hotseat_, reply.remove_hotseat_limit && !hotseat_.checked,
+                {HomeFeature::HotseatLimit, "RemoveHotSeatNumLimit", hotseat_, reply.remove_hotseat_limit && !hotseat_.checked,
                  prepare_hotseat_limit, install_hotseat_limit},
-                {"ForceColorScheme", color_scheme_, reply.color_scheme && !color_scheme_.checked,
+                {HomeFeature::ColorScheme, "ForceColorScheme", color_scheme_, reply.color_scheme && !color_scheme_.checked,
                  prepare_color_scheme, install_color_scheme},
-                {"ShowRealMemory", real_memory_, reply.show_real_memory && !real_memory_.checked,
+                {HomeFeature::RealMemory, "ShowRealMemory", real_memory_, reply.show_real_memory && !real_memory_.checked,
                  prepare_real_memory, install_real_memory},
-                {"LineGesture", line_gesture_,
+                {HomeFeature::LineGesture, "LineGesture", line_gesture_,
                  (reply.line_double_tap || reply.line_long_press) && !line_gesture_.checked,
                  prepare_line_gesture, install_line_gesture},
         };
@@ -79,9 +81,11 @@ namespace mihelper {
                     const char *reason = nullptr;
                     recent_.checked = true;
                     recent_admitted_ = prepare_recent_card(snapshot, reason);
-                    if (!recent_admitted_)
+                    if (!recent_admitted_) {
+                        errors.set(HomeFeature::RecentCard, HomeError::Resolve);
                         MH_LOG(ANDROID_LOG_WARN, "MiHelper.Native", "RecentCard resolver declined: %s",
                                reason ? reason : "unknown");
+                    }
                 }
 
                 // Each installer checks its evidence against live code after
@@ -89,14 +93,20 @@ namespace mihelper {
                 for (auto &hook: batch) {
                     if (!hook.pending) continue;
                     hook.state.installed = hook.admitted && hook.install(image_, snapshot, api);
+                    errors.set(hook.feature, !hook.admitted ? HomeError::Resolve :
+                               hook.state.installed ? HomeError::None : HomeError::Install);
                     MH_LOG(hook.state.installed ? ANDROID_LOG_INFO : ANDROID_LOG_WARN,
                            "MiHelper.Native", "%s installed=%d admitted=%d",
                            hook.name, hook.state.installed, hook.admitted);
                 }
             } else {
+                auto read_failed = [&](State &state, HomeFeature feature) {
+                    state.read_failed(diagnostics.retryable);
+                    if (state.checked) errors.set(feature, HomeError::Snapshot);
+                };
                 for (auto &hook: batch)
-                    if (hook.pending) hook.state.read_failed(diagnostics.retryable);
-                if (recent_pending) recent_.read_failed(diagnostics.retryable);
+                    if (hook.pending) read_failed(hook.state, hook.feature);
+                if (recent_pending) read_failed(recent_, HomeFeature::RecentCard);
                 MH_LOG(ANDROID_LOG_WARN, "MiHelper.Native",
                        "Dart batch snapshot failed: %s errno=%d retryable=%d",
                        diagnostics.stage, diagnostics.error, diagnostics.retryable);
@@ -107,14 +117,16 @@ namespace mihelper {
             recent_attempt_epoch_ = epoch;
             recent_attempt_revision_ = revision;
             recent_.installed = install_recent_card(image_, api);
+            errors.set(HomeFeature::RecentCard, recent_.installed ? HomeError::None : HomeError::Install);
             MH_LOG(recent_.installed ? ANDROID_LOG_INFO : ANDROID_LOG_WARN, "MiHelper.Native",
                    "RecentCard hooks backend=shadowhook installed=%d revision=%llu",
                    recent_.installed, static_cast<unsigned long long>(revision));
         }
     }
 
-    void HomeDartHooks::update(const ControlReply &reply, uint64_t expires, const NativeApiEntries *api) {
-        prepare_installations(reply, api);
+    void HomeDartHooks::update(const ControlReply &reply, uint64_t expires, const NativeApiEntries *api,
+                               HomeErrors &errors) {
+        prepare_installations(reply, api, errors);
         update_icon_anim(icon_.installed ? uint32_t(reply.icon_anim_options) : 0, expires);
         update_remove_report(reply.remove_report && report_.installed ? expires : 0);
         update_clear_button(clear_button_.installed ? uint32_t(reply.clear_button_mode) : 0, expires);

@@ -31,7 +31,8 @@ private const val TAG = "RebootActionItem"
 fun RebootActionItem(
     appName: String,
     vararg appPkg: String,
-    horizontalPadding: PaddingValues = PaddingValues.Zero
+    horizontalPadding: PaddingValues = PaddingValues.Zero,
+    onReboot: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -93,6 +94,7 @@ fun RebootActionItem(
                 } else {
                     context.showToastAsync(toastError, true)
                 }
+                onReboot?.invoke(success)
             }
         }
     )

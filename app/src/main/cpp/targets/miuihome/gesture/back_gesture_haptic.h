@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../home_errors.h"
+
 #include "core/image.h"
 #include "entry/native_api.h"
 #include <cstdint>
@@ -12,7 +14,7 @@ namespace mihelper {
     };
     constexpr uint32_t kHapticModes = (1u << 0) | (1u << 1) | (1u << 2);
 
-    bool prepare_back_haptic(const Image &image, const char *&error, bool *retryable = nullptr);
+    bool prepare_back_haptic(const Image &image, const char *&error, bool &retryable, HomeError &failure);
 
     bool install_back_haptic(const Image &image, const NativeApiEntries *api);
 

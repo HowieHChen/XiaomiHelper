@@ -11,7 +11,7 @@ import dev.lackluster.mihelper.data.Route
 import dev.lackluster.mihelper.app.screen.MainPage
 import dev.lackluster.mihelper.app.screen.AboutPage
 import dev.lackluster.mihelper.app.screen.EmptyPage
-import dev.lackluster.mihelper.app.screen.MiuiHomePage
+import dev.lackluster.mihelper.app.screen.home.MiuiHomePage
 import dev.lackluster.mihelper.app.screen.SecurityCenterPage
 import dev.lackluster.mihelper.app.screen.clean.CleanMasterPage
 import dev.lackluster.mihelper.app.screen.settings.ModuleSettingsPage

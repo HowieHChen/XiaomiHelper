@@ -73,8 +73,9 @@ namespace mihelper {
                 dedup_count.load(std::memory_order_relaxed)};
     }
 
-    bool prepare_back_haptic(const Image &image, const char *&error, bool* retryable) {
-        if (retryable) *retryable = false;
+    bool prepare_back_haptic(const Image &image, const char *&error, bool &retryable, HomeError &failure) {
+        retryable = false;
+        failure = HomeError::Snapshot;
         if (prepared) {
             error = "already resolved";
             return image_bias.load(std::memory_order_acquire) == image.bias;
@@ -86,7 +87,7 @@ namespace mihelper {
         resolve::SnapshotReadDiagnostics details;
         if (!resolve::snapshot_live(image, snapshot, &details)) {
             error = details.stage;
-            if (retryable) *retryable = details.retryable;
+            retryable = details.retryable;
             MH_LOG(ANDROID_LOG_WARN, "MiHelper.Native",
                 "Live ELF snapshot failed stage=%s errno=%d vm_errno=%d pipe=%d address=%llx retryable=%d",
                 details.stage, details.error, details.vm_error, details.used_pipe,
@@ -98,6 +99,7 @@ namespace mihelper {
             "Live ELF snapshot reader=%s vm_errno=%d seccomp=%d",
             details.used_pipe ? "kernel-pipe" : "process_vm_readv", details.vm_error,
             prctl(PR_GET_SECCOMP));
+        failure = HomeError::Resolve;
         if (!resolve_back_haptic(snapshot, resolved_plan, error)) {
             dlclose(handle);
             return false;

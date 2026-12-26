@@ -1,0 +1,13 @@
+<resources>
+    <string name="home_diagnostic_title">部分桌面功能不可用</string>
+    <string name="home_diagnostic_copy">共 %1$d+ 项功能受影响，点按复制反馈信息</string>
+    <string name="home_diagnostic_animations">图标和文件夹动画</string>
+    <string name="home_diagnostic_gestures">手势提示线操作</string>
+    <string name="home_diagnostic_colors">标签和状态栏颜色</string>
+    <string name="home_diagnostic_resolve">未能匹配 Hook 目标</string>
+    <string name="home_diagnostic_install">Hook 安装失败</string>
+    <string name="home_diagnostic_snapshot">无法读取桌面动态库</string>
+    <string name="home_diagnostic_validation">Hook 目标校验失败</string>
+    <string name="home_diagnostic_unknown">未知错误（%1$d）</string>
+    <string name="home_diagnostic_detail">%1$s：%2$s</string>
+</resources>

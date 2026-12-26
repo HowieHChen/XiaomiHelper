@@ -1,14 +1,16 @@
 package dev.lackluster.mihelper.hook.nativebridge
 
-/** Typed Parcel fields; keep in sync with cpp/control_protocol.h. No Java exception header. */
+import dev.lackluster.mihelper.data.NativeHomeDiagnostics
+
+/** Typed Parcel fields; keep in sync with cpp/bridge/control_protocol.h. No Java exception header. */
 internal object NativeHomeProtocol {
     const val DESCRIPTOR = "android.view.IWindowManager"
     const val TRANSACTION = 0x004d484e
     const val LINE_GESTURE_TRANSACTION = TRANSACTION + 1
     const val MAGIC = 0x4d484e32
-    const val VERSION = 14
+    const val VERSION = 15
     const val LEGACY_VERSION = 2
-    const val REQUEST_BYTES = 24
+    const val REQUEST_HEADER_BYTES = 24
     const val REPLY_BYTES = 108
     const val LINE_GESTURE_BYTES = 12
     const val LEASE_MS = 3000
@@ -51,6 +53,20 @@ internal object NativeHomeProtocol {
             require(it.modes and 7.inv() == 0 && it.modes and 1 != 0 &&
                 it.status in 0..6 && it.revision >= 0) { "Invalid native state" }
         }
+    }
+
+    // AParcel_writeByteArray writes an int32 length and bytes padded to a 4-byte boundary.
+    // Check the bounded tail before decoding and reject both truncation and trailing data.
+    fun readErrors(version: Int, remaining: Int, readArray: () -> ByteArray?): ByteArray? {
+        if (version < 15) {
+            require(remaining == 0)
+            return null
+        }
+        require(remaining in 8..(4 + NativeHomeDiagnostics.MAX_FEATURES))
+        val errors = requireNotNull(readArray())
+        require(errors.size in 1..NativeHomeDiagnostics.MAX_FEATURES)
+        require(remaining == 4 + ((errors.size + 3) and -4))
+        return errors
     }
 
     fun writeConfig(writeInt: (Int) -> Unit, writeLong: (Long) -> Unit, config: Config, version: Int = VERSION) {

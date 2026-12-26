@@ -11,6 +11,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <pthread.h>
@@ -72,6 +73,18 @@ namespace mihelper {
         void *run(void *) {
             Image image;
             HomeDartHooks dart_hooks;
+            HomeErrors errors;
+#ifndef NDEBUG
+            // TEMP: preview every diagnostic in the UI. Shuffle once per worker so
+            // refreshes and copied feedback agree. Leave actual hook state untouched.
+            auto reported_errors = errors.bytes;
+            for (uint32_t i = 0; i < reported_errors.size(); ++i) {
+                reported_errors[i] = 1 + i % 4;
+                std::swap(reported_errors[i], reported_errors[arc4random_uniform(i + 1)]);
+            }
+#else
+            const auto &reported_errors = errors.bytes;
+#endif
             Image predictive_image;
             bool predictive_checked = false, predictive_admitted = false, predictive_installed = false;
             unsigned predictive_attempts = 0;
@@ -96,7 +109,7 @@ namespace mihelper {
                 const uint64_t query_started = monotonic_ns();
                 const bool received = query_home_control(kHapticModes,
                                                          static_cast<uint32_t>(status), revision,
-                                                         reply, query_error);
+                                                         reported_errors, reply, query_error);
                 const auto validity = received ? validate_control_reply(reply, query_started,
                                                                         monotonic_ns(), epoch,
                                                                         revision, last_mode)
@@ -141,15 +154,18 @@ namespace mihelper {
                 dispatch_line_gesture(reply);
                 if (logging_started)
                     MH_LOG(ANDROID_LOG_INFO, "MiHelper.Native", "Native debug logging enabled");
-                dart_hooks.update(reply, query_started + uint64_t(reply.lease_ms) * 1000000, backend);
+                dart_hooks.update(reply, query_started + uint64_t(reply.lease_ms) * 1000000, backend, errors);
                 if (reply.predictive_progress && !predictive_checked &&
                     find_launcher_image(predictive_image)) {
                     const char *reason = nullptr;
                     bool retryable = false;
+                    HomeError failure{};
                     predictive_admitted = prepare_predictive_back(predictive_image, reason,
-                                                                  retryable);
+                                                                  retryable, failure);
                     predictive_checked =
                             predictive_admitted || !retryable || ++predictive_attempts >= 3;
+                    if (predictive_checked && !predictive_admitted)
+                        errors.set(HomeFeature::PredictiveBack, failure);
                     if (!predictive_admitted)
                         MH_LOG(ANDROID_LOG_WARN, "MiHelper.Native",
                                "PredictiveBack resolver declined: %s",
@@ -161,6 +177,7 @@ namespace mihelper {
                     predictive_attempt_epoch = uint64_t(reply.epoch);
                     predictive_attempt_revision = uint64_t(reply.predictive_revision);
                     predictive_installed = install_predictive_back(predictive_image, backend);
+                    errors.set(HomeFeature::PredictiveBack, predictive_installed ? HomeError::None : HomeError::Install);
                     MH_LOG(predictive_installed ? ANDROID_LOG_INFO : ANDROID_LOG_WARN,
                            "MiHelper.Native",
                            "PredictiveBack installed=%d", predictive_installed);
@@ -196,10 +213,12 @@ namespace mihelper {
                 if (!resolution_checked && find_launcher_image(image)) {
                     const char *reason = nullptr;
                     bool retryable = false;
-                    admitted = prepare_back_haptic(image, reason, &retryable);
+                    HomeError failure{};
+                    admitted = prepare_back_haptic(image, reason, retryable, failure);
                     ++resolution_attempts;
                     resolution_checked = admitted || !retryable || resolution_attempts >= 3;
                     if (!admitted) {
+                        if (resolution_checked) errors.set(HomeFeature::BackHaptic, failure);
                         status = resolution_checked ? HapticStatus::ResolutionFailed
                                                     : HapticStatus::WaitingImage;
                         MH_LOG(ANDROID_LOG_WARN, "MiHelper.Native",
@@ -237,6 +256,9 @@ namespace mihelper {
                 else if (installed) status = HapticStatus::Ready;
                 else if (admitted && mode == 0) status = HapticStatus::Idle;
                 else if (admitted && mode == 2) status = HapticStatus::InstallFailed;
+                if (admitted && mode != 0)
+                    errors.set(HomeFeature::BackHaptic, status == HapticStatus::Ready
+                               ? HomeError::None : HomeError::Install);
                 if (admitted && (mode == 0 || (mode == 2 && installed) || (mode == 1 && enhanced)))
                     update_back_haptic(mode, epoch, revision,
                                        query_started + uint64_t(reply.lease_ms) * 1000000);

@@ -46,7 +46,8 @@ namespace mihelper {
         }
     }
 
-    bool query_home_control(uint32_t modes, uint32_t status, uint64_t revision, ControlReply &reply,
+    bool query_home_control(uint32_t modes, uint32_t status, uint64_t revision,
+                            std::span<const uint8_t> errors, ControlReply &reply,
                             int32_t &error) {
         reply = {};
         error = 0;
@@ -64,11 +65,15 @@ namespace mihelper {
                 AParcel_writeInt32(input, version) == STATUS_OK &&
                 AParcel_writeInt32(input, static_cast<int32_t>(modes)) == STATUS_OK &&
                 AParcel_writeInt32(input, static_cast<int32_t>(status)) == STATUS_OK &&
-                AParcel_writeInt64(input, static_cast<int64_t>(revision)) == STATUS_OK)
+                AParcel_writeInt64(input, static_cast<int64_t>(revision)) == STATUS_OK &&
+                (version < 15 || (errors.size() <= 256 &&
+                    AParcel_writeByteArray(input, reinterpret_cast<const int8_t *>(errors.data()),
+                                           static_cast<int32_t>(errors.size())) == STATUS_OK)))
                 result = AIBinder_transact(window, kControlTransaction, &input, &output, 0);
             if (input) AParcel_delete(input);
             constexpr int32_t reply_sizes[] =
-                    {40, 44, 56, 68, 72, 76, 80, 84, 88, 92, 96, 100, kControlReplyBytes};
+                    {40, 44, 56, 68, 72, 76, 80, 84, 88, 92, 96, 100, 108, kControlReplyBytes};
+            static_assert(sizeof(reply_sizes) / sizeof(*reply_sizes) == kControlVersion - 1);
             valid = result == STATUS_OK && output &&
                     AParcel_getDataSize(output) == reply_sizes[version - 2] &&
                     AParcel_readInt32(output, &reply.magic) == STATUS_OK &&
