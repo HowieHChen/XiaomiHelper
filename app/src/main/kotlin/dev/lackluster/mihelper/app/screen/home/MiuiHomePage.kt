@@ -49,7 +49,7 @@ fun MiuiHomePage(viewModel: MiuiHomeViewModel = koinViewModel()) {
     )
     val tintColor = MiuixTheme.colorScheme.onSurfaceSecondary
 
-    val lineGestureActionOptions = remember(tintColor) {
+    val gestureActionOptions = remember(tintColor) {
         listOf(
             DropDownOption(0, R.string.common_default, iconRes = R.drawable.ic_quick_switch_default, iconTint = tintColor),
             DropDownOption(11, R.string.common_disabled, iconRes = R.drawable.ic_quick_switch_disabled, iconTint = tintColor),
@@ -131,53 +131,41 @@ fun MiuiHomePage(viewModel: MiuiHomeViewModel = koinViewModel()) {
                 summary = stringResource(R.string.home_gesture_fix_predictive_back_tips),
             )
             report?.FeatureError(NativeHomeDiagnostics.Feature.PREDICTIVE_BACK)
-            /*
-            val quickSwitch = rememberSettingState(Pref.Key.MiuiHome.QUICK_SWITCH)
-            SwitchPreference(
-                title = stringResource(R.string.home_gesture_quick_switch),
-                summary = stringResource(R.string.home_gesture_quick_switch_tips),
-                checked = quickSwitch.value,
-                onCheckedChange = { quickSwitch.value = it }
+            DropDownPreference(
+                key = Preferences.MiuiHome.QUICK_SWITCH_LEFT,
+                title = stringResource(R.string.home_gesture_qucik_switch_left),
+                summary = stringResource(R.string.home_gesture_qucik_switch_tips),
+                options = gestureActionOptions,
             )
-            AnimatedVisibility(visible = quickSwitch.value) {
-                Column {
-                    val quickSwitchLeft = rememberSettingState(Pref.Key.MiuiHome.QUICK_SWITCH_LEFT)
-                    DropDownPreference(
-                        title = stringResource(R.string.home_gesture_quick_switch_left),
-                        entries = dropdownEntriesQuickSwitchAction,
-                        value = quickSwitchLeft.value,
-                        onValueChange = { quickSwitchLeft.value = it as Int }
-                    )
-
-                    val quickSwitchRight = rememberSettingState(Pref.Key.MiuiHome.QUICK_SWITCH_RIGHT)
-                    DropDownPreference(
-                        title = stringResource(R.string.home_gesture_quick_switch_right),
-                        entries = dropdownEntriesQuickSwitchAction,
-                        value = quickSwitchRight.value,
-                        onValueChange = { quickSwitchRight.value = it as Int }
-                    )
-                }
-            }
-            */
+            report?.FeatureError(NativeHomeDiagnostics.Feature.QUICK_SWITCH)
+            report?.FeatureError(NativeHomeDiagnostics.Feature.QUICK_SWITCH_ICON)
+            DropDownPreference(
+                key = Preferences.MiuiHome.QUICK_SWITCH_RIGHT,
+                title = stringResource(R.string.home_gesture_qucik_switch_right),
+                summary = stringResource(R.string.home_gesture_qucik_switch_tips),
+                options = gestureActionOptions,
+            )
+            report?.FeatureError(NativeHomeDiagnostics.Feature.QUICK_SWITCH)
+            report?.FeatureError(NativeHomeDiagnostics.Feature.QUICK_SWITCH_ICON)
             DropDownPreference(
                 key = Preferences.MiuiHome.LINE_GESTURE_LONG_PRESS,
                 title = stringResource(R.string.home_gesture_line_long_press),
                 summary = stringResource(R.string.home_gesture_line_long_press_tips),
-                options = lineGestureActionOptions,
+                options = gestureActionOptions,
             )
             report?.FeatureError(NativeHomeDiagnostics.Feature.LINE_GESTURE)
             DropDownPreference(
                 key = Preferences.MiuiHome.LINE_GESTURE_DOUBLE_TAP,
                 title = stringResource(R.string.home_gesture_line_double_tap),
                 summary = stringResource(R.string.home_gesture_line_double_tap_tips),
-                options = lineGestureActionOptions,
+                options = gestureActionOptions,
             )
             report?.FeatureError(NativeHomeDiagnostics.Feature.LINE_GESTURE)
 //            DropDownPreference(
 //                key = Preferences.MiuiHome.LINE_GESTURE_SINGLE_TAP,
 //                title = stringResource(R.string.home_gesture_line_single_tap),
 //                summary = stringResource(R.string.home_gesture_line_single_tap_tips),
-//                options = lineGestureActionOptions,
+//                options = gestureActionOptions,
 //            )
         }
         itemPreferenceGroup(

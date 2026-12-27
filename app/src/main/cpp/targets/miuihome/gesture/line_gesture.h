@@ -9,6 +9,4 @@ namespace mihelper {
                               const NativeApiEntries *api);
     void update_line_gesture(unsigned double_tap, unsigned long_press, uint64_t expires);
 
-    // Queues work for the existing Home control worker.
-    bool queue_line_gesture(unsigned gesture, unsigned action, uint64_t expires);
 }

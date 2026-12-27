@@ -4,10 +4,10 @@
 
 namespace mihelper {
     constexpr int32_t kControlTransaction = 0x004d484e;
-    constexpr int32_t kLineGestureTransaction = kControlTransaction + 1;
+    constexpr int32_t kHomeGestureTransaction = kControlTransaction + 1;
     constexpr int32_t kControlMagic = 0x4d484e32;
-    constexpr int32_t kControlVersion = 15;
-    constexpr int32_t kControlReplyBytes = 108;
+    constexpr int32_t kControlVersion = 16;
+    constexpr int32_t kControlReplyBytes = 116;
     enum IconAnimOption : uint32_t {
         kIconZoom = 1,
         kIconDarken = 2,
@@ -37,6 +37,7 @@ namespace mihelper {
         int32_t show_real_memory = 0;
         int32_t restore_minus_setting = 0;
         int32_t line_double_tap = 0, line_long_press = 0;
+        int32_t quick_left = 0, quick_right = 0;
     };
     enum class ReplyValidity : int32_t {
         Invalid = 0, Unavailable = 1, Available = 2

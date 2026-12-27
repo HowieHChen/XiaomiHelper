@@ -55,6 +55,7 @@ android {
         ndk {
             abiFilters.add(SdkConstants.ABI_ARM64_V8A)
         }
+        @Suppress("UnstableApiUsage")
         externalNativeBuild {
             cmake { arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" }
         }
@@ -140,4 +141,21 @@ dependencies {
     testImplementation(libs.libxposed.api)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.espresso)
+}
+
+val generateQuickSwitchIcons = project.tasks.register<Exec>("GenerateQuickSwitchIcons") {
+    description = "Generate QuickSwitch Icons"
+    val generator = rootProject.file("scripts/QuickSwitchIcons.java")
+    val drawables = file("src/main/res/drawable")
+    val header = layout.buildDirectory.file("generated/quickSwitch/quick_switch_icons.h")
+    inputs.file(generator)
+    inputs.files(fileTree(drawables) { include("ic_quick_switch_*.xml") })
+    outputs.file(header)
+    commandLine(File(System.getProperty("java.home"), "bin/java"), generator, drawables, header.get().asFile)
+}
+
+tasks.configureEach {
+    if (name.startsWith("buildCMake") || name.startsWith("externalNativeBuild")) {
+        dependsOn(generateQuickSwitchIcons)
+    }
 }

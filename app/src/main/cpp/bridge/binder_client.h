@@ -10,5 +10,5 @@ namespace mihelper {
     bool query_home_control(uint32_t modes, uint32_t status, uint64_t revision,
                             std::span<const uint8_t> errors, ControlReply &reply,
                             int32_t &error);
-    bool dispatch_home_line_gesture(unsigned gesture, unsigned action);
+    bool dispatch_home_gesture(unsigned gesture, unsigned action);
 }

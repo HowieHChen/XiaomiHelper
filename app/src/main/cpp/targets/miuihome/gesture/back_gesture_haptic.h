@@ -7,6 +7,14 @@
 #include <cstdint>
 
 namespace mihelper {
+    struct BackHapticSites;
+    struct BackInputObserver {
+        void (*action)(unsigned);
+        void (*start)(uintptr_t);
+    };
+    const BackHapticSites &back_input_sites();
+    bool observe_back_input(const Image &, const NativeApiEntries *, const BackInputObserver &);
+
     enum class HapticStatus : uint32_t {
         WaitingImage = 0, ResolutionFailed = 1, InstallFailed = 2, Ready = 3,
         UnsupportedMode = 4, Disconnected = 5,

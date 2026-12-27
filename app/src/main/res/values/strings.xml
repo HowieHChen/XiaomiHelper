@@ -292,6 +292,9 @@
     <string name="home_gesture_back_haptic_disabled" translatable="false">@string/common_disabled</string>
     <string name="home_gesture_fix_predictive_back">Fix predictive back progress error</string>
     <string name="home_gesture_fix_predictive_back_tips">HyperOS has broken the predictive back behavior, causing the swipe distance requirement to be too short. When enabled, it restores the AOSP behavior. This option can only fix the progress error of predictive back and cannot recover scenarios where predictive back is completely broken.</string>
+    <string name="home_gesture_qucik_switch_left">Drag and hold shortcut (left)</string>
+    <string name="home_gesture_qucik_switch_right">Drag and hold shortcut (right)</string>
+    <string name="home_gesture_qucik_switch_tips">Requires \"Drag and hold shortcut\" to be set to \"Side toolbox\" in system navigation settings.</string>
     <string name="home_gesture_line_long_press">Long press on the full screen indicator</string>
     <string name="home_gesture_line_long_press_tips">Long press on the full screen indicator to trigger a specific function</string>
     <string name="home_gesture_line_double_tap">Double tap on the full screen indicator</string>

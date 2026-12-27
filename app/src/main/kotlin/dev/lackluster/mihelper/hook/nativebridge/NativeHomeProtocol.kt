@@ -6,13 +6,13 @@ import dev.lackluster.mihelper.data.NativeHomeDiagnostics
 internal object NativeHomeProtocol {
     const val DESCRIPTOR = "android.view.IWindowManager"
     const val TRANSACTION = 0x004d484e
-    const val LINE_GESTURE_TRANSACTION = TRANSACTION + 1
+    const val HOME_GESTURE_TRANSACTION = TRANSACTION + 1
     const val MAGIC = 0x4d484e32
-    const val VERSION = 15
+    const val VERSION = 16
     const val LEGACY_VERSION = 2
     const val REQUEST_HEADER_BYTES = 24
-    const val REPLY_BYTES = 108
-    const val LINE_GESTURE_BYTES = 12
+    const val REPLY_BYTES = 116
+    const val HOME_GESTURE_BYTES = 12
     const val LEASE_MS = 3000
     const val MODES = 7 // 0 stock, 1 enhanced (native effect 0), 2 disabled
     const val ICON_ZOOM = 1
@@ -28,17 +28,20 @@ internal object NativeHomeProtocol {
         val iconAnimOptions: Int = 0, val removeReport: Boolean = false, val clearButtonMode: Int = 0,
         val hideFakeNavBar: Boolean = false, val removeHotseatLimit: Boolean = false,
         val colorScheme: Int = 0, val showRealMemory: Boolean = false,
-        val lineDoubleTap: Int = 0, val lineLongPress: Int = 0) {
-        fun lineAction(gesture: Int) = when (gesture) {
+        val lineDoubleTap: Int = 0, val lineLongPress: Int = 0,
+        val quickLeft: Int = 0, val quickRight: Int = 0) {
+        fun gestureAction(gesture: Int) = when (gesture) {
             0 -> lineDoubleTap
             1 -> lineLongPress
+            2 -> quickLeft
+            3 -> quickRight
             else -> 0
         }
 
         fun unavailable() = copy(mode = 0, available = false, debugLogging = false, recentAnimation = false,
             predictiveProgress = false, iconAnimOptions = 0, removeReport = false, clearButtonMode = 0,
             hideFakeNavBar = false, removeHotseatLimit = false, colorScheme = 0, showRealMemory = false,
-            lineDoubleTap = 0, lineLongPress = 0)
+            lineDoubleTap = 0, lineLongPress = 0, quickLeft = 0, quickRight = 0)
     }
 
     // Two bits per preference. Values are auto, light foreground and dark foreground.
@@ -78,11 +81,12 @@ internal object NativeHomeProtocol {
         require(config.clearButtonMode in 0..2)
         require(validColorScheme(config.colorScheme))
         require(config.lineDoubleTap in 0..12 && config.lineLongPress in 0..12)
+        require(config.quickLeft in 0..12 && config.quickRight in 0..12)
         require(config.available || (config.mode == 0 && !config.recentAnimation &&
             !config.predictiveProgress && config.iconAnimOptions == 0 && !config.removeReport &&
             config.clearButtonMode == 0 && !config.hideFakeNavBar && !config.removeHotseatLimit &&
             config.colorScheme == 0 && !config.showRealMemory &&
-            config.lineDoubleTap == 0 && config.lineLongPress == 0))
+            config.lineDoubleTap == 0 && config.lineLongPress == 0 && config.quickLeft == 0 && config.quickRight == 0))
         writeInt(MAGIC)
         writeInt(version)
         writeInt(if (config.available) 1 else 0)
@@ -111,6 +115,10 @@ internal object NativeHomeProtocol {
         if (version >= 14) {
             writeInt(config.lineDoubleTap)
             writeInt(config.lineLongPress)
+        }
+        if (version >= 16) {
+            writeInt(config.quickLeft)
+            writeInt(config.quickRight)
         }
     }
 }

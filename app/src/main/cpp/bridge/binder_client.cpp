@@ -72,7 +72,7 @@ namespace mihelper {
                 result = AIBinder_transact(window, kControlTransaction, &input, &output, 0);
             if (input) AParcel_delete(input);
             constexpr int32_t reply_sizes[] =
-                    {40, 44, 56, 68, 72, 76, 80, 84, 88, 92, 96, 100, 108, kControlReplyBytes};
+                    {40, 44, 56, 68, 72, 76, 80, 84, 88, 92, 96, 100, 108, 108, kControlReplyBytes};
             static_assert(sizeof(reply_sizes) / sizeof(*reply_sizes) == kControlVersion - 1);
             valid = result == STATUS_OK && output &&
                     AParcel_getDataSize(output) == reply_sizes[version - 2] &&
@@ -99,6 +99,8 @@ namespace mihelper {
                     (version < 13 || AParcel_readInt32(output, &reply.restore_minus_setting) == STATUS_OK) &&
                     (version < 14 || (AParcel_readInt32(output, &reply.line_double_tap) == STATUS_OK &&
                                       AParcel_readInt32(output, &reply.line_long_press) == STATUS_OK)) &&
+                    (version < 16 || (AParcel_readInt32(output, &reply.quick_left) == STATUS_OK &&
+                                      AParcel_readInt32(output, &reply.quick_right) == STATUS_OK)) &&
                     AParcel_getDataPosition(output) == AParcel_getDataSize(output);
             if (output) AParcel_delete(output);
             // Never downgrade a denied or malformed reply.
@@ -110,7 +112,7 @@ namespace mihelper {
         return valid;
     }
 
-    bool dispatch_home_line_gesture(unsigned gesture, unsigned action) {
+    bool dispatch_home_gesture(unsigned gesture, unsigned action) {
         int32_t error = 0;
         AIBinder *window = open_window(error);
         if (!window) return false;
@@ -122,7 +124,7 @@ namespace mihelper {
                 AParcel_writeInt32(input, kControlMagic) == STATUS_OK &&
                 AParcel_writeInt32(input, static_cast<int32_t>(gesture)) == STATUS_OK &&
                 AParcel_writeInt32(input, static_cast<int32_t>(action)) == STATUS_OK &&
-                AIBinder_transact(window, kLineGestureTransaction, &input, &output, 0) == STATUS_OK &&
+                AIBinder_transact(window, kHomeGestureTransaction, &input, &output, 0) == STATUS_OK &&
                 output && AParcel_getDataSize(output) == sizeof(accepted) &&
                 AParcel_readInt32(output, &accepted) == STATUS_OK && accepted == 1;
         if (input) AParcel_delete(input);

@@ -2,7 +2,9 @@
     <string name="home_diagnostic_title">Some launcher features are unavailable</string>
     <string name="home_diagnostic_copy">Affected features: %1$d+. Tap to copy feedback.</string>
     <string name="home_diagnostic_animations">Icon and folder animations</string>
-    <string name="home_diagnostic_gestures">Gesture bar actions</string>
+    <string name="home_diagnostic_quick_swicth">Drag and hold shortcut</string>
+    <string name="home_diagnostic_quick_swicth_icon">Drag and hold shortcut icon</string>
+    <string name="home_diagnostic_gestures">Full screen indicator actions</string>
     <string name="home_diagnostic_colors">Label and status bar colors</string>
     <string name="home_diagnostic_resolve">No matching hook target</string>
     <string name="home_diagnostic_install">Hook installation failed</string>

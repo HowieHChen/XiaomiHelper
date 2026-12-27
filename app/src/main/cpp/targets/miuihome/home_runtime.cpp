@@ -2,7 +2,7 @@
 #include "targets/miuihome/home_dart_hooks.h"
 #include "targets/miuihome/home_image.h"
 #include "targets/miuihome/gesture/back_gesture_haptic.h"
-#include "targets/miuihome/gesture/line_gesture.h"
+#include "targets/miuihome/gesture/quick_switch.h"
 #include "targets/miuihome/gesture/predictive_back_progress.h"
 #include "bridge/binder_client.h"
 #include "core/clock.h"
@@ -24,11 +24,11 @@ namespace mihelper {
         std::mutex library_mutex;
         std::condition_variable library_changed;
         bool home_library_loaded = false;
-        struct LineGestureEvent {
+        struct HomeGestureEvent {
             unsigned gesture, action;
             uint64_t expires;
         };
-        std::optional<LineGestureEvent> pending_line_gesture;
+        std::optional<HomeGestureEvent> pending_gesture;
 
         constexpr auto normal_tick = std::chrono::milliseconds(750);
         constexpr auto startup_tick = std::chrono::milliseconds(100);
@@ -37,23 +37,26 @@ namespace mihelper {
         void wait_for_home_tick(std::chrono::milliseconds interval = normal_tick) {
             std::unique_lock lock(library_mutex);
             library_changed.wait_for(lock, interval, [] {
-                return home_library_loaded || pending_line_gesture.has_value();
+                return home_library_loaded || pending_gesture.has_value();
             });
             home_library_loaded = false;
         }
 
-        void dispatch_line_gesture(const ControlReply &reply) {
-            std::optional<LineGestureEvent> event;
+        void dispatch_pending_gesture(const ControlReply &reply) {
+            std::optional<HomeGestureEvent> event;
             {
                 std::lock_guard lock(library_mutex);
-                event.swap(pending_line_gesture);
+                event.swap(pending_gesture);
             }
             if (!event || !reply.available) return;
             const auto now = monotonic_ns();
-            const auto selected = event->gesture == 0 ? reply.line_double_tap : reply.line_long_press;
+            const int32_t actions[] = {reply.line_double_tap, reply.line_long_press,
+                                       reply.quick_left, reply.quick_right};
+            if (event->gesture >= std::size(actions)) return;
+            const auto selected = actions[event->gesture];
             if (!now || now >= event->expires || selected != int32_t(event->action)) return;
-            if (!dispatch_home_line_gesture(event->gesture, event->action))
-                MH_LOG(ANDROID_LOG_WARN, "MiHelper.Native", "LineGesture dispatch rejected");
+            if (!dispatch_home_gesture(event->gesture, event->action))
+                MH_LOG(ANDROID_LOG_WARN, "MiHelper.Native", "Home gesture dispatch rejected");
         }
 
         bool launcher_process() {
@@ -74,8 +77,8 @@ namespace mihelper {
             Image image;
             HomeDartHooks dart_hooks;
             HomeErrors errors;
-#ifndef NDEBUG
-            // TEMP: preview every diagnostic in the UI. Shuffle once per worker so
+#if !defined(NDEBUG) && defined(MIHELPER_PREVIEW_HOME_ERRORS)
+            // Opt-in preview of every diagnostic in the UI. Shuffle once per worker so
             // refreshes and copied feedback agree. Leave actual hook state untouched.
             auto reported_errors = errors.bytes;
             for (uint32_t i = 0; i < reported_errors.size(); ++i) {
@@ -139,8 +142,9 @@ namespace mihelper {
                 }
                 if (validity != ReplyValidity::Available) {
                     dart_hooks.disable();
-                    dispatch_line_gesture({});
+                    dispatch_pending_gesture({});
                     disable_back_haptic();
+                    disable_quick_switch();
                     disable_predictive_back();
                     // A newly started launcher may have its verification
                     // queued. Poll briefly until the first authorized reply.
@@ -151,7 +155,7 @@ namespace mihelper {
                     continue;
                 }
                 control_seen = true;
-                dispatch_line_gesture(reply);
+                dispatch_pending_gesture(reply);
                 if (logging_started)
                     MH_LOG(ANDROID_LOG_INFO, "MiHelper.Native", "Native debug logging enabled");
                 dart_hooks.update(reply, query_started + uint64_t(reply.lease_ms) * 1000000, backend, errors);
@@ -263,6 +267,12 @@ namespace mihelper {
                     update_back_haptic(mode, epoch, revision,
                                        query_started + uint64_t(reply.lease_ms) * 1000000);
                 else disable_back_haptic();
+                if (admitted) {
+                    update_quick_switch(image, backend, reply.quick_left, reply.quick_right,
+                                        query_started + uint64_t(reply.lease_ms) * 1000000, errors);
+                } else if (resolution_checked && (reply.quick_left || reply.quick_right)) {
+                    errors.set(HomeFeature::QuickSwitch, HomeError::Resolve);
+                }
                 if (config_changed || logging_started)
                     MH_LOG(ANDROID_LOG_INFO, "MiHelper.Native",
                            "Haptic config requested=%u effective=%u base=%d enhanced=%d revision=%llu",
@@ -274,11 +284,11 @@ namespace mihelper {
         }
     }
 
-    bool queue_line_gesture(unsigned gesture, unsigned action, uint64_t expires) {
+    bool queue_home_gesture(unsigned gesture, unsigned action, uint64_t expires) {
         {
             std::unique_lock lock(library_mutex, std::try_to_lock);
-            if (!lock || pending_line_gesture) return false;
-            pending_line_gesture = LineGestureEvent{gesture, action, expires};
+            if (!lock || pending_gesture) return false;
+            pending_gesture = HomeGestureEvent{gesture, action, expires};
         }
         library_changed.notify_one();
         return true;

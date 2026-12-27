@@ -2,6 +2,7 @@
 #include "targets/miuihome/resolvers/predictive_back_resolver.h"
 #include "core/instruction_hook.h"
 #include "core/clock.h"
+#include "back_patches.h"
 #include "core/log.h"
 #include <algorithm>
 #include <atomic>
@@ -62,7 +63,9 @@ namespace mihelper {
 
     bool install_predictive_back(const Image &image, const NativeApiEntries *api) {
         disable_predictive_back();
-        return hook.install(image, plan.divide, plan.word, progress, nullptr, api, true);
+        if (!hook.install(image, plan.divide, plan.word, progress, nullptr, api, true)) return false;
+        predictive_patch.record(image.bias + plan.divide, plan.word);
+        return true;
     }
 
     bool predictive_back_metrics(const Image &image, uint32_t &width, float &density) {

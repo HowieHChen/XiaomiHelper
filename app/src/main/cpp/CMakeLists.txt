@@ -34,6 +34,9 @@ add_library(mihelper_native SHARED
     targets/miuihome/anim/disable_icon_anim.cpp
     targets/miuihome/resolvers/icon_anim_resolver.cpp
     targets/miuihome/gesture/back_gesture_haptic.cpp
+    targets/miuihome/gesture/quick_switch.cpp
+    targets/miuihome/gesture/quick_switch_icon.cpp
+    targets/miuihome/resolvers/quick_switch_resolver.cpp
     targets/miuihome/gesture/line_gesture.cpp
     targets/miuihome/resolvers/line_gesture_resolver.cpp
     targets/miuihome/gesture/predictive_back_progress.cpp
@@ -49,7 +52,8 @@ add_library(mihelper_native SHARED
     targets/miuihome/resolvers/back_haptic_resolver.cpp
     targets/miuihome/resolvers/back_ready_resolver.cpp)
 
-target_include_directories(mihelper_native PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(mihelper_native PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../build/generated/quickSwitch")
 target_compile_features(mihelper_native PRIVATE cxx_std_20)
 target_compile_options(mihelper_native PRIVATE
     -Wall -Wextra -Werror -fvisibility=hidden -fno-exceptions -fno-rtti)

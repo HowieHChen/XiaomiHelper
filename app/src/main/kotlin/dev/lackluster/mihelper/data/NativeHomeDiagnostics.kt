@@ -27,6 +27,8 @@ object NativeHomeDiagnostics {
         COLOR_SCHEME(8),
         REAL_MEMORY(9),
         LINE_GESTURE(10),     // Double tap and long press
+        QUICK_SWITCH(11),
+        QUICK_SWITCH_ICON(12),
     }
 
     /** Unsigned byte codes. Preserve unknown nonzero values for feedback from newer workers. */

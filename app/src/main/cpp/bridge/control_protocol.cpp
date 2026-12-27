@@ -4,6 +4,8 @@ namespace mihelper {
     ReplyValidity validate_control_reply(const ControlReply &r, uint64_t started, uint64_t now,
                                          uint64_t epoch, uint64_t revision, uint32_t mode) {
         if (r.magic != kControlMagic || (r.version < 2 || r.version > kControlVersion) ||
+            r.quick_left < 0 || r.quick_left > 12 || r.quick_right < 0 || r.quick_right > 12 ||
+            (r.version < 16 && (r.quick_left || r.quick_right)) ||
             r.line_double_tap < 0 || r.line_double_tap > 12 ||
             r.line_long_press < 0 || r.line_long_press > 12 ||
             (r.version < 14 && (r.line_double_tap || r.line_long_press)) ||
@@ -33,6 +35,7 @@ namespace mihelper {
                    !r.predictive_progress && !r.icon_anim_options && !r.remove_report &&
                    !r.clear_button_mode && !r.hide_fake_nav_bar &&
                    !r.remove_hotseat_limit && !r.color_scheme && !r.show_real_memory &&
+                   !r.quick_left && !r.quick_right &&
                    !r.restore_minus_setting && !r.line_double_tap && !r.line_long_press
                                                   ? ReplyValidity::Unavailable
                                                   : ReplyValidity::Invalid;

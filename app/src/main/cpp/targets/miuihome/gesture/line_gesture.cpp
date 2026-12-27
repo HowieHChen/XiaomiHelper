@@ -1,4 +1,5 @@
 #include "line_gesture.h"
+#include "../home_runtime.h"
 #include "core/clock.h"
 #include "core/instruction_hook.h"
 #include "targets/miuihome/resolvers/line_gesture_resolver.h"
@@ -68,7 +69,7 @@ namespace mihelper {
                              uint64_t expires) {
             if (!selected) return false;
             if (selected == disabled) return true;
-            if (kind == 0 || !plan.bridge_return) return queue_line_gesture(kind, selected, expires);
+            if (kind == 0 || !plan.bridge_return) return queue_home_gesture(kind, selected, expires);
 
             // The two recognizers can report the same hold at different
             // thresholds. Pair only opposite routes and the same preference.
@@ -81,7 +82,7 @@ namespace mihelper {
                 ((previous >> route_bit) & 15) == selected && now_ms >= previous_ms &&
                 now_ms - previous_ms <= long_press_pair_ms)
                 return true;
-            if (!queue_line_gesture(kind, selected, expires)) return false;
+            if (!queue_home_gesture(kind, selected, expires)) return false;
             last_long_press.store((now_ms << timing_shift) | (selected << route_bit) | bridge,
                                   std::memory_order_relaxed);
             return true;

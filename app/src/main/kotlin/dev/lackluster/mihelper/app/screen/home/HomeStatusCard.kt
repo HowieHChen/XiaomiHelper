@@ -99,6 +99,8 @@ private fun Resources.describeFailure(feature: Feature, code: Int): String {
         Feature.HOTSEAT_LIMIT -> R.string.home_others_dock_remove_num_limit
         Feature.COLOR_SCHEME -> R.string.home_diagnostic_colors
         Feature.REAL_MEMORY -> R.string.home_recent_show_real_memory
+        Feature.QUICK_SWITCH -> R.string.home_diagnostic_quick_swicth
+        Feature.QUICK_SWITCH_ICON -> R.string.home_diagnostic_quick_swicth_icon
         Feature.LINE_GESTURE -> R.string.home_diagnostic_gestures
     }
     val reason = when (code) {

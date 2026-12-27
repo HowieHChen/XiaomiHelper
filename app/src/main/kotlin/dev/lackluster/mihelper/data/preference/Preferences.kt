@@ -138,9 +138,8 @@ object Preferences {
 //        val FOLDER_ADAPT_SIZE = PreferenceKey("home_folder_aapt_size", false)
         val BACK_GESTURE_HAPTIC = PreferenceKey("home_back_gesture_haptic", 0)
         val FIX_PREDICTIVE_BACK_PROG = PreferenceKey("home_back_predictive_prog", false)
-//        const val QUICK_SWITCH = "home_quick_back"
-//        const val QUICK_SWITCH_LEFT = "home_quick_back_left"
-//        const val QUICK_SWITCH_RIGHT = "home_quick_back_right"
+        val QUICK_SWITCH_LEFT = PreferenceKey("home_quick_back_left", 0)
+        val QUICK_SWITCH_RIGHT = PreferenceKey("home_quick_back_right", 0)
         val LINE_GESTURE_DOUBLE_TAP = PreferenceKey("home_line_double_tap", 0)
         val LINE_GESTURE_LONG_PRESS = PreferenceKey("home_line_long_press", 0)
         val LINE_GESTURE_SINGLE_TAP = PreferenceKey("home_line_single_tap", 0)

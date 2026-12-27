@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include <atomic>
 #include "core/clock.h"
+#include "back_patches.h"
 #include <dlfcn.h>
 
 extern "C" {
@@ -22,6 +23,7 @@ namespace mihelper {
     namespace {
         InstructionHook hook;
         InstructionHook action_hook;
+        std::atomic<const BackInputObserver *> observer{nullptr};
         InstructionHook release_hook;
         InstructionHook start_hook;
         std::atomic<uintptr_t> image_bias{0};
@@ -135,7 +137,11 @@ namespace mihelper {
                     (release_hook.installed() && check.offset == sites.permission_site) ||
                     (start_hook.installed() && check.offset == sites.start_site))
                     continue;
-                if (!image.word(check.offset, check.word)) return false;
+                if (!image.word(check.offset, check.word) &&
+                    !predictive_patch.matches(image, check.offset, check.word) &&
+                    !sidebar_patch.matches(image, check.offset, check.word) &&
+                    !inset_patch.matches(image, check.offset, check.word) &&
+                    !dimensions_patch.matches(image, check.offset, check.word)) return false;
             }
             return true;
         }
@@ -148,12 +154,25 @@ namespace mihelper {
                             mihelper_haptic_entry, nullptr, api);
     }
 
+    const BackHapticSites &back_input_sites() { return sites; }
+
+    static bool install_back_input(const Image &image, const NativeApiEntries *api) {
+        return resolved_words_unchanged(image) &&
+               action_hook.install(image, sites.action_result, sites.action_word,
+                                   mihelper_haptic_action_entry, nullptr, api) &&
+               start_hook.install(image, sites.start_site, sites.start_word,
+                                  mihelper_haptic_start_entry, nullptr, api);
+    }
+
+    bool observe_back_input(const Image &image, const NativeApiEntries *api,
+                            const BackInputObserver &callbacks) {
+        if (!install_back_input(image, api)) return false;
+        observer.store(&callbacks, std::memory_order_release);
+        return true;
+    }
+
     bool install_enhanced_back_haptic(const Image &image, const NativeApiEntries *api) {
-        if (!hook.installed() || !resolved_words_unchanged(image)) return false;
-        if (!action_hook.install(image, sites.action_result, sites.action_word,
-                                 mihelper_haptic_action_entry, nullptr, api)) return false;
-        if (!start_hook.install(image, sites.start_site, sites.start_word,
-                                mihelper_haptic_start_entry, nullptr, api)) return false;
+        if (!hook.installed() || !install_back_input(image, api)) return false;
         return release_hook.install(image, sites.permission_site, sites.permission_word,
                                     mihelper_haptic_release_entry, nullptr, api);
     }
@@ -274,8 +293,10 @@ extern "C" void mihelper_haptic_entry(mihelper::NativeContext &context, void *) 
 extern "C" void mihelper_haptic_action_entry(mihelper::NativeContext &context, void *) {
     using namespace mihelper;
     const uintptr_t bias = image_bias.load(std::memory_order_acquire);
-    if (bias && context.pc() == bias + sites.action_result)
+    if (bias && context.pc() == bias + sites.action_result) {
         mihelper_haptic_observe_action(context.w(0));
+        if (auto *sink = observer.load(std::memory_order_acquire)) sink->action(context.w(0));
+    }
 }
 extern "C" void mihelper_haptic_release_entry(mihelper::NativeContext &context, void *) {
     using namespace mihelper;
@@ -326,6 +347,7 @@ extern "C" void mihelper_haptic_start_entry(mihelper::NativeContext &context, vo
     using namespace mihelper;
     const uintptr_t bias = image_bias.load(std::memory_order_acquire);
     if (!bias || context.pc() != bias + sites.start_site) return;
+    if (auto *sink = observer.load(std::memory_order_acquire)) sink->start(context.x(19));
     // This is the same aligned, retained data word loaded with LDAR by the
     // original ready path. Respect its guard rather than invoking a panic path.
     if (__atomic_load_n(reinterpret_cast<const uint32_t*>(bias + sites.haptic_guard),

@@ -16,6 +16,7 @@ import dev.lackluster.mihelper.hook.rules.miuihome.RemoveHotSeatNumLimit
 import dev.lackluster.mihelper.hook.rules.miuihome.anim.DisableIconAnim
 import dev.lackluster.mihelper.hook.rules.miuihome.gesture.BackGestureHaptic
 import dev.lackluster.mihelper.hook.rules.miuihome.gesture.LineGesture
+import dev.lackluster.mihelper.hook.rules.miuihome.gesture.QuickSwitch
 import dev.lackluster.mihelper.hook.rules.miuihome.gesture.PredictiveBackProgress
 import dev.lackluster.mihelper.hook.rules.miuihome.recent.RecentCardAnim
 import dev.lackluster.mihelper.hook.rules.miuihome.recent.ClearButton
@@ -60,13 +61,13 @@ object NativeHomeBridge : BaseHooker() {
         }.hook(id = "$hookerId.window.onTransact") {
             val transaction = getArg(0) as? Int
             if (transaction != NativeHomeProtocol.TRANSACTION &&
-                transaction != NativeHomeProtocol.LINE_GESTURE_TRANSACTION) return@hook result(proceed())
+                transaction != NativeHomeProtocol.HOME_GESTURE_TRANSACTION) return@hook result(proceed())
             val data = getArg(1) as? Parcel ?: return@hook result(false)
             val reply = getArg(2) as? Parcel ?: return@hook result(false)
             val flags = getArg(3) as? Int ?: return@hook result(false)
             if (flags and IBinder.FLAG_ONEWAY != 0) return@hook result(false)
-            if (transaction == NativeHomeProtocol.LINE_GESTURE_TRANSACTION) {
-                reply.writeInt(if (handleLineGesture(data)) 1 else 0)
+            if (transaction == NativeHomeProtocol.HOME_GESTURE_TRANSACTION) {
+                reply.writeInt(if (handleHomeGesture(data)) 1 else 0)
                 return@hook result(true)
             }
             val receiver = responder
@@ -107,6 +108,7 @@ object NativeHomeBridge : BaseHooker() {
         })
         attach(BackGestureHaptic(control))
         attach(LineGesture(control))
+        attach(QuickSwitch(control))
         attach(RecentCardAnim(control))
         attach(ClearButton(control))
         attach(HideFakeNavBar(control))
@@ -133,12 +135,12 @@ object NativeHomeBridge : BaseHooker() {
         control.close()
     }
 
-    private fun handleLineGesture(data: Parcel): Boolean {
+    private fun handleHomeGesture(data: Parcel): Boolean {
         val gesture: Int
         val action: Int
         try {
             data.enforceInterface(NativeHomeProtocol.DESCRIPTOR)
-            if (data.dataAvail() != NativeHomeProtocol.LINE_GESTURE_BYTES ||
+            if (data.dataAvail() != NativeHomeProtocol.HOME_GESTURE_BYTES ||
                 data.readInt() != NativeHomeProtocol.MAGIC) return false
             gesture = data.readInt()
             action = data.readInt()
@@ -146,15 +148,15 @@ object NativeHomeBridge : BaseHooker() {
             return false
         }
         val configuration = control.snapshot()
-        if (gesture !in 0..1 || action !in 1..12 || action == 11 ||
-            configuration.lineAction(gesture) != action) return false
+        if (gesture !in 0..3 || action !in 1..12 || action == 11 ||
+            configuration.gestureAction(gesture) != action) return false
         val uid = Binder.getCallingUid()
         if (!verifier.allows(uid, Binder.getCallingPid())) return false
         val context = verifier.systemContext() ?: return false
         val user = UserHandle.getUserHandleForUid(uid)
         return actionHandler.post {
             val current = control.snapshot()
-            if (current.epoch == configuration.epoch && current.lineAction(gesture) == action) {
+            if (current.epoch == configuration.epoch && current.gestureAction(gesture) == action) {
                 runCatching {
                     val userContext = createContextAsUser.invoke(context, user, 0)
                         ?: error("Missing context for Home gesture")

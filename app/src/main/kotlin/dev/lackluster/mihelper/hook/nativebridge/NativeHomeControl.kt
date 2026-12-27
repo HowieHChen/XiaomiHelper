@@ -83,6 +83,14 @@ class NativeHomeControl internal constructor(private val clock: () -> Long = Sys
         }
     }
 
+    internal fun setQuickSwitch(left: Int, right: Int) {
+        require(left in 0..12 && right in 0..12)
+        state.updateAndGet { old ->
+            if (old.disposed || (old.config.quickLeft == left && old.config.quickRight == right)) old
+            else old.copy(config = old.config.copy(quickLeft = left, quickRight = right))
+        }
+    }
+
     internal fun setLineGestures(doubleTap: Int, longPress: Int) {
         require(doubleTap in 0..12 && longPress in 0..12)
         state.updateAndGet { old ->
@@ -118,7 +126,7 @@ class NativeHomeControl internal constructor(private val clock: () -> Long = Sys
                 predictiveProgress = false, predictiveRevision = old.config.predictiveRevision + 1,
                 iconAnimOptions = 0, removeReport = false, clearButtonMode = 0, hideFakeNavBar = false,
                 removeHotseatLimit = false, colorScheme = 0, showRealMemory = false,
-                lineDoubleTap = 0, lineLongPress = 0))
+                lineDoubleTap = 0, lineLongPress = 0, quickLeft = 0, quickRight = 0))
         }
     }
 
@@ -130,7 +138,7 @@ class NativeHomeControl internal constructor(private val clock: () -> Long = Sys
                 predictiveProgress = false, predictiveRevision = old.config.predictiveRevision + 1,
                 iconAnimOptions = 0, removeReport = false, clearButtonMode = 0, hideFakeNavBar = false,
                 removeHotseatLimit = false, colorScheme = 0, showRealMemory = false,
-                lineDoubleTap = 0, lineLongPress = 0),
+                lineDoubleTap = 0, lineLongPress = 0, quickLeft = 0, quickRight = 0),
                 disposed = true)
         }
     }

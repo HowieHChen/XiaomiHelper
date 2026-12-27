@@ -18,6 +18,8 @@ namespace mihelper {
         ColorScheme = 8,
         RealMemory = 9,
         LineGesture = 10,     // Double tap and long press share one installer.
+        QuickSwitch = 11,
+        QuickSwitchIcon = 12,
         Count
     };
 
